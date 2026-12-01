@@ -264,6 +264,7 @@ function normalizeCatalog(raw) {
   return {
     schemaVersion: Number(raw.schemaVersion ?? 1),
     localPreview: raw.localPreview === true,
+    readCountsEndpoint: typeof raw.readCountsEndpoint === "string" ? raw.readCountsEndpoint : "",
     posts,
     topics,
     topicGroups,

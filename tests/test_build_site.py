@@ -246,6 +246,21 @@ def test_build_is_deterministic_and_replaces_stale_output() -> None:
         assert not (output_dir / "stale.txt").exists()
 
 
+@pytest.mark.parametrize(("endpoint", "preview", "expected"), [
+    ("https://counter.example/views", False, "https://counter.example/views"),
+    ("https://counter.example/views", True, None),
+    ("http://127.0.0.1:8787/views", True, "http://127.0.0.1:8787/views"),
+])
+def test_build_selects_counter_for_the_target_environment(tmp_path, monkeypatch, endpoint, preview, expected):
+    monkeypatch.setattr("scripts.build_site.ROOT", tmp_path)
+    monkeypatch.setenv("SPACES_READ_COUNTS_ENDPOINT", endpoint)
+    input_path = tmp_path / "posts.json"
+    input_path.write_text(json.dumps(SAMPLE_POSTS), encoding="utf-8")
+    catalog = build_site(input_path, tmp_path / "build" / "preview", web_dir=ROOT / "tests",
+                         local_articles=tmp_path / "data" / "articles" if preview else None)
+    assert catalog.get("readCountsEndpoint") == expected
+
+
 @pytest.mark.parametrize("output_dir", [ROOT, ROOT.parent / "outside-site"])
 def test_build_rejects_output_that_is_not_below_repository_root(output_dir: Path) -> None:
     with pytest.raises(ValueError, match="child of the repository root"):

@@ -11,6 +11,7 @@
 - [更新与发布](#更新与发布)
 - [开发验收](#开发验收)
 - [阅读交互](#阅读交互)
+- [阅读量](#阅读量)
 - [图片缓存](#图片缓存)
 - [已知边界](#已知边界)
 
@@ -142,6 +143,48 @@ git diff --check
 悬停正文中的公式编号引用会显示对应公式，键盘聚焦同样可预览；移开鼠标、滚动、按 Esc 或离开阅读页时收起。预览复用已排版公式，不重新运行 MathJax，不修改原始 LaTeX、锚点或阅读进度。点击引用仍平滑跳转，并可返回引用处；触屏维持直接点击跳转。
 
 完整选中公式主体后复制，会得到保留定界符的原始 LaTeX，不必选中右侧编号或上下文；仅选择公式内的一部分字符时保留字符复制。混合选择文字与公式、选区跨出正文边界时也会还原公式源码，并排除隐藏的辅助文本。会接管复制事件的浏览器扩展可能覆盖该行为，发生冲突时应在本站停用扩展。
+
+## 阅读量
+
+正文载入并通过校验后，阅读页在可见时按文章 ID 计数。同一标签页会话内重复打开同一篇文章只读取累计值。D1 保存文章 ID 和次数，累计值从功能启用后开始记录。
+
+在仓库根目录运行本地 Worker。Wrangler 4.169.1 需要 Node.js 22.12.0 或更高版本，测试数据保存在 `.cache/read-counts/dev`。
+
+```powershell
+npx wrangler@4.169.1 d1 migrations apply COUNTS --local --config workers/read-count/wrangler.toml --persist-to .cache/read-counts/dev
+npx wrangler@4.169.1 dev --ip 127.0.0.1 --port 8787 --config workers/read-count/wrangler.toml --persist-to .cache/read-counts/dev
+```
+
+在另一个终端构建并启动预览。
+
+```powershell
+$env:SPACES_READ_COUNTS_ENDPOINT = "http://127.0.0.1:8787/views"
+uv run python scripts/build_site.py --preview
+uv run python scripts/serve.py
+```
+
+发布时，在仓库根目录登录 Cloudflare。首次部署需要创建 D1 数据库，已有数据库可以直接复用。
+
+若 Windows 上的 `npx` 报 `lstat 'D:\home'`，可在当前 PowerShell 会话临时指定一个实际存在的 npm 路径，再运行下面的登录命令。
+
+```powershell
+$env:npm_config_prefix = Join-Path (Get-Location) '.cache/npm-reading-prefix'
+New-Item -ItemType Directory -Force -Path $env:npm_config_prefix | Out-Null
+```
+
+```powershell
+npx wrangler@4.169.1 login
+npx wrangler@4.169.1 d1 create spaces-index-read-count --config workers/read-count/wrangler.toml
+```
+
+只需将新建或现有数据库的 UUID 填入 [Wrangler 配置](../../workers/read-count/wrangler.toml) 的 `database_id`。Worker 通过 `binding = "COUNTS"` 访问数据库，下面的迁移命令使用数据库名称 `spaces-index-read-count`。
+
+```powershell
+npx wrangler@4.169.1 d1 migrations apply spaces-index-read-count --remote --config workers/read-count/wrangler.toml
+npx wrangler@4.169.1 deploy --config workers/read-count/wrangler.toml
+```
+
+在 GitHub 仓库的 **Settings → Secrets and variables → Actions → Variables** 将 `SPACES_READ_COUNTS_ENDPOINT` 设为 `https://read-count.caojiaolong.top/views`。这个地址对应 Wrangler 配置中的自定义域名。推送到 `main` 后，Pages 构建会读取该变量。可以在正式站打开一篇文章，再刷新确认计数没有增长。
 
 ## 图片缓存
 

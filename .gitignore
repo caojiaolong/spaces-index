@@ -5,6 +5,8 @@ __pycache__/
 
 .pytest_cache/
 .cache/
+/node_modules/
+/workers/read-count/.wrangler/
 /local/
 /data/articles/.extract.lock
 /data/articles/run.log

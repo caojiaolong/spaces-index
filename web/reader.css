@@ -19,8 +19,9 @@
 .article-kicker { display: flex; justify-content: space-between; align-items: center; gap: 16px; font: 10px var(--font-mono); letter-spacing: .12em; color: var(--text-faint); text-transform: uppercase; }
 .article-kicker a { color: var(--accent-strong); font-family: var(--font-editorial); font-size: 12px; letter-spacing: .02em; }
 .article-heading h1 { margin: 26px 0; font: 500 clamp(28px, 3.3vw, 42px)/1.45 var(--font-editorial); letter-spacing: -.035em; text-wrap: balance; }
-.article-byline { display: flex; align-items: center; gap: 12px; color: var(--text-soft); font-size: 12px; }
+.article-byline { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--text-soft); font-size: 12px; }
 .byline-separator { color: var(--line-strong); margin: 0 3px; }
+#reader-views, #reader-length { white-space: nowrap; }
 #reader-length { margin-left: auto; color: var(--text-faint); font-size: 11px; }
 .reader-series { display: inline-block; margin-top: 22px; font-size: 12px; color: var(--accent-strong); }
 .reader-series[hidden] { display: none; }

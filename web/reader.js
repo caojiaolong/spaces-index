@@ -2,6 +2,51 @@
 (function () {
   let mathReady;
   let mathQueue = Promise.resolve();
+  const adaptedMathItems = new WeakSet();
+  const countedViews = new Set();
+  const viewRequests = new Map();
+
+  function fetchReadCount(endpoint, id) {
+    const url = `${endpoint}/${id}`;
+    if (viewRequests.has(url)) return viewRequests.get(url);
+    const key = `spaces-read-count:${url}`;
+    let counted = countedViews.has(url);
+    // Reserve the write before sending it so a reload during the request does
+    // not submit a second increment when the first response is lost.
+    try {
+      counted ||= sessionStorage.getItem(key) === "1";
+      sessionStorage.setItem(key, "1");
+    } catch { /* In-memory deduplication still covers same-page navigation. */ }
+    countedViews.add(url);
+    const result = fetch(url, {
+      method: counted ? "GET" : "POST",
+      credentials: "omit",
+      cache: "no-store",
+      keepalive: !counted,
+    }).then(async response => {
+      if (!response.ok) return null;
+      const { views } = await response.json();
+      return Number.isSafeInteger(views) && views >= 0 ? views : null;
+    }).catch(() => null).finally(() => viewRequests.delete(url));
+    viewRequests.set(url, result);
+    return result;
+  }
+  function compatibleTex(source, display) {
+    // Older equation exports use \cdot in this one array preamble.
+    const tex = source.includes("\\verb") ? source : source.replace(
+      /(^|[^\\])(\\begin\s*\{array\}\s*\{\s*)\\cdot(?=\s*\{20\}\s*\{c\}\s*\})/g, "$1$2*"
+    );
+    if (!display) return tex;
+    // An outer tag closes this legacy numbered block. Preserve all the
+    // author-supplied numbers by placing the closing tag on its final row.
+    const aligned = /^\s*\\begin\{aligned\}([\s\S]+)\\end\{aligned\}\s*(\\tag\{\d+\})\s*$/.exec(tex);
+    if (!aligned || /\\(?:begin|end|verb)\b/.test(aligned[1])) return tex;
+    const rows = aligned[1].split(/\\\\/);
+    if (rows.length < 2 || !rows.slice(0, -1).every(row => /\\tag\{\d+\}\s*$/.test(row)) ||
+        /\\tag\b/.test(rows[rows.length - 1])) return tex;
+    return "\\begin{align}" + aligned[1].trimEnd() + aligned[2] + "\\end{align}";
+  }
+
   function ensureMathJax() {
     if (mathReady) return mathReady;
     const packages = ["base", "action", "ams", "amscd", "bbox", "boldsymbol", "braket", "bussproofs", "cancel", "cases",
@@ -15,6 +60,7 @@
         // Keep the previous extension set, loaded exclusively from local assets.
         // Source \require{AMScd} stays untouched; amscd is already loaded.
         packages,
+        textmacros: { packages: { "[+]": ["spaces-text-underscore"] } },
         macros: { require: ["", 1] }, maxBuffer: 20000 },
       output: { font: "mathjax-tex", fontPath: new URL("./vendor/mathjax/tex-font", document.baseURI).href,
         displayAlign: "center", displayOverflow: "overflow", linebreaks: { inline: false } },
@@ -22,7 +68,37 @@
       options: { enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false,
         enableExplorer: false, enableAssistiveMml: true,
         menuOptions: { settings: { enrich: false, speech: false, braille: false, assistiveMml: true } } },
-      startup: { typeset: false }
+      startup: {
+        typeset: false,
+        ready() {
+          // Identifiers in \text{...} may contain an unescaped underscore.
+          // Keep normal subscript parsing in math mode and the original TeX.
+          const tex = MathJax._.input.tex;
+          new tex.TokenMap.MacroMap("spaces-text-underscore", {
+            "_": (parser, char) => { parser.text += char; },
+          });
+          tex.Configuration.Configuration.create("spaces-text-underscore", {
+            parser: "text",
+            priority: 0,
+            handler: { character: ["spaces-text-underscore"] },
+          });
+          MathJax.startup.defaultReady();
+          const input = MathJax.startup.document.inputJax[0];
+          const compile = input.compile.bind(input);
+          input.compile = (item, document) => {
+            const source = item.math;
+            const compatible = compatibleTex(source, item.display);
+            if (compatible === source) return compile(item, document);
+            adaptedMathItems.add(item);
+            item.math = compatible;
+            try {
+              return compile(item, document);
+            } finally {
+              item.math = source;
+            }
+          };
+        },
+      }
     };
 
     mathReady = new Promise((resolve, reject) => {
@@ -830,6 +906,19 @@
     articleNode.querySelector(":scope > hr")?.remove();
     const characters = articleNode.textContent.replace(/\s/g, "").length;
     $("#reader-length").textContent = `约 ${Math.max(1, Math.ceil(characters / 400))} 分钟阅读`;
+    if (catalog.readCountsEndpoint) {
+      const showReadCount = async () => {
+        if (!current() || document.visibilityState !== "visible") return;
+        document.removeEventListener("visibilitychange", showReadCount);
+        const count = await fetchReadCount(catalog.readCountsEndpoint, id);
+        if (!current() || count === null) return;
+        const label = $("#reader-views");
+        label.textContent = `阅读量 ${count.toLocaleString("zh-CN")}`;
+        label.hidden = false;
+      };
+      document.addEventListener("visibilitychange", showReadCount, { signal });
+      void showReadCount();
+    }
     const toc = $("#reader-toc"); toc.replaceChildren();
     const headings = [...articleNode.querySelectorAll("h2, h3")];
     headings.forEach((heading, index) => {
@@ -922,9 +1011,11 @@
           formula.before(scroll); scroll.append(formula);
         }
         installMathInteractions();
+        const usedCompatibility = MathJax.startup.document.getMathItemsWithin([articleNode])
+          .some(item => adaptedMathItems.has(item));
         status.textContent = articleNode.querySelector('mjx-merror, [data-mml-node="merror"]')
           ? "部分公式无法排版；Markdown 保留了原始 LaTeX，请结合源码与原文阅读。"
-          : validationNote + "公式已排版。";
+          : validationNote + "公式已排版。" + (usedCompatibility ? "部分公式使用兼容格式，Markdown 保留原始 LaTeX。" : "");
       } catch {
         if (current()) status.textContent = "公式排版失败，已保留原始 LaTeX，可查看源码或原文。";
       }

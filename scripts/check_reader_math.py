@@ -65,6 +65,13 @@ def main():
 
             page.goto(origin + "/#/article/11885?from=%23%2F")
             ready("11885")
+            assert page.evaluate(r"""async () => {
+                const formula = String.raw`\begin{array}{cc}\text{o200k_base} & x_i\end{array}`;
+                const rendered = await MathJax.tex2chtmlPromise(formula, {display: true});
+                return rendered.textContent.includes("o200k_base") &&
+                    Boolean(rendered.querySelector("mjx-msub")) &&
+                    !rendered.querySelector("mjx-merror");
+            }""")
             original = page.locator("#reader-original")
             assert original.is_visible()
             assert original.get_attribute("href") == "https://spaces.ac.cn/archives/11885"

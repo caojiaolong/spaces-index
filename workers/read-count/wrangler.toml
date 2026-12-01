@@ -1,0 +1,44 @@
+name = "spaces-index-read-count"
+main = "worker.mjs"
+compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false
+
+[[routes]]
+pattern = "read-count.caojiaolong.top"
+custom_domain = true
+
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+[observability.issues]
+enabled = false
+
+[vars]
+SITE_ORIGIN = "https://caojiaolong.github.io"
+
+[[d1_databases]]
+binding = "COUNTS"
+database_name = "spaces-index-read-count"
+database_id = "efe155b5-67b2-4fd0-b1c6-c62eac358540"
+
+[[ratelimits]]
+name = "VIEW_WRITES"
+namespace_id = "120001"
+
+[ratelimits.simple]
+limit = 60
+period = 60

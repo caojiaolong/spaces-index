@@ -27,7 +27,10 @@ def main():
     results_dir.mkdir(parents=True, exist_ok=True)
     catalog = json.loads((site / "catalog.json").read_text(encoding="utf8"))
     assert catalog["localPreview"]
-    assert set(catalog["mirrors"]) == {p["id"] for p in catalog["posts"]}
+    readable = set(catalog["mirrors"])
+    unavailable = set(catalog["unavailableMirrors"])
+    assert readable.isdisjoint(unavailable)
+    assert readable | unavailable == {p["id"] for p in catalog["posts"]}
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(site)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     origin = f"http://127.0.0.1:{server.server_port}"
@@ -51,11 +54,13 @@ def main():
             page.locator('.post-card h3 a[href^="#/article/"]').first.click()
             page.locator("#reader-actions:not([hidden])").wait_for()
             assert "#/article/" in page.url
-            for post_id in ("9902", "11885", "9119", "11767", "10922", "3511", "9938", "6877", "391", "25", "49", "1564"):
+            for post_id in ("9902", "11885", "9119", "11767", "10922", "3511", "9938", "6877", "391", "25", "49", "1564", "1268", "2224"):
                 page.goto(f"{origin}/index.html#/article/{post_id}")
                 page.locator("#reader-status").wait_for()
                 page.wait_for_function("document.querySelector('#reader-status').textContent.includes('已排版') || document.querySelector('#reader-status').textContent.includes('无法排版') || document.querySelector('#reader-status').textContent.includes('排版失败')", timeout=60000)
                 assert page.locator("#reader-actions").is_visible(), post_id
+                if post_id in {"1268", "2224"}:
+                    assert "兼容格式" in page.locator("#reader-status").inner_text()
                 assert not page.locator("#article script, #article iframe, #article embed, #article object").count()
                 expected = (ROOT / "data/articles" / post_id / "article.md").read_text(encoding="utf8")
                 page.get_by_role("button", name="Markdown 源码", exact=True).click()

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import time
@@ -380,6 +381,20 @@ def build_site(
             from local_preview import preview_posts
         raw_posts = preview_posts(raw_posts, local_articles)
     catalog = build_catalog(raw_posts)
+    counter = os.environ.get("SPACES_READ_COUNTS_ENDPOINT", "").strip().rstrip("/")
+    endpoint = urlsplit(counter)
+    if counter and (
+        not endpoint.hostname or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment
+        or endpoint.path != "/views" or endpoint.scheme not in {"http", "https"}
+    ):
+        raise ValueError("SPACES_READ_COUNTS_ENDPOINT must be an absolute URL ending in /views")
+    if local_articles is not None:
+        if endpoint.hostname == "127.0.0.1":
+            catalog["readCountsEndpoint"] = counter
+    elif counter:
+        if endpoint.scheme != "https" or endpoint.hostname in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("Public read counters require an HTTPS endpoint")
+        catalog["readCountsEndpoint"] = counter
 
     if output_dir.exists():
         if not output_dir.is_dir():
