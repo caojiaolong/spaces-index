@@ -1,0 +1,46 @@
+{
+  "metadata": {
+    "id": "12029",
+    "title": "如何让GDN2更稳定一些？（二）",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12029",
+    "date": "2026-12-02",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "矩阵",
+      "线性",
+      "RNN",
+      "attention",
+      "投影"
+    ],
+    "source_summary": "本文从理论上推广了上一篇对GDN2稳定性的修正方案，其核心突破口在于转换视角——从“硬算谱范数再判断是否大于1”到“将谱范数是否大于1转化为等价但更易于计算的判据”，最终得到的结果是上文的严格推广，并且计算复杂度跟原本的相当。"
+  },
+  "validation": {
+    "passed": true,
+    "checks": {
+      "text_math_image_order": true,
+      "latex_exact_sequence": true,
+      "headings_exact_sequence": true,
+      "links_exact_sequence": true,
+      "images_exact_sequence": true,
+      "code_exact_sequence": true
+    },
+    "formula_count": 110,
+    "display_formula_count": 21,
+    "image_count": 1,
+    "heading_count": 6,
+    "code_block_count": 0,
+    "source_text_sha256": "262085eb203437571dbef3ede2268049881420f30e8103d69353ad3672f44502",
+    "output_text_sha256": "262085eb203437571dbef3ede2268049881420f30e8103d69353ad3672f44502",
+    "latex_sha256": "5209507b0e8f780768a49c37a4b57dccefb0824ef0e3e4b1d8d5be503b6616fa",
+    "body_sha256": "e26c1fd133689abd3ad3a93ec2b6e888391dd43f0cc596bb49375251a66ea0c1",
+    "converter_version": 1,
+    "markdown_sha256": "61c250457be03886a6bbb8cad46414908974f3aeaaddbd4c1fcf22667f4f6401"
+  },
+  "fetched_at": "2026-12-02T12:51:21+00:00",
+  "source_snapshot_sha256": "f7300fa753070940580419bb9de88b59315d5bf0dee09105fd591d99a0c74e88",
+  "images": {},
+  "publication_policy": "config/mirror.json"
+}

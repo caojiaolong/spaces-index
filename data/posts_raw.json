@@ -1,5 +1,11 @@
 [
   {
+    "id": "12029",
+    "title": "如何让GDN2更稳定一些？（二）",
+    "url": "https://spaces.ac.cn/archives/12029",
+    "date": "2026-12-02"
+  },
+  {
     "id": "12024",
     "title": "Bytepiece 0.8.0：更高效的Unigram Tokenizer",
     "url": "https://spaces.ac.cn/archives/12024",
@@ -49,7 +55,7 @@
   },
   {
     "id": "11945",
-    "title": "如何让GDN2更稳定一些？",
+    "title": "如何让GDN2更稳定一些？（一）",
     "url": "https://spaces.ac.cn/archives/11945",
     "date": "2026-10-09"
   },

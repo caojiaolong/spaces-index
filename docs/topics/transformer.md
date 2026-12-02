@@ -2,7 +2,23 @@
 
 [返回主题索引](README.md) · [文档导航](../README.md)
 
-共 158 篇。
+共 159 篇。
+
+<a id="series-transformer-4b6012174b"></a>
+#### 如何让GDN2更稳定一些？
+
+- 2026-10-09 - [如何让GDN2更稳定一些？（一）](https://spaces.ac.cn/archives/11945)
+  - 原站分类：信息时代
+  - 原站标签：矩阵、线性、RNN、attention
+  - 系列：如何让GDN2更稳定一些？ #1
+  - 系列主题：大模型与Transformer
+  - 小结摘录：本文分析了GDN2将更新矩阵从$\\boldsymbol{I}-\\eta\\boldsymbol{k}\\boldsymbol{k}^{\\top}$推广到$\\boldsymbol{I}-\\eta\\boldsymbol{k}\\boldsymbol{j}^{\\top}$后可能出现的稳定性问题，并讨论了相应的应对策略。
+- 2026-12-02 - [如何让GDN2更稳定一些？（二）](https://spaces.ac.cn/archives/12029)
+  - 原站分类：信息时代
+  - 原站标签：矩阵、线性、RNN、attention、投影
+  - 系列：如何让GDN2更稳定一些？ #2
+  - 系列主题：大模型与Transformer
+  - 小结摘录：本文从理论上推广了上一篇对GDN2稳定性的修正方案，其核心突破口在于转换视角——从“硬算谱范数再判断是否大于1”到“将谱范数是否大于1转化为等价但更易于计算的判据”，最终得到的结果是上文的严格推广，并且计算复杂度跟原本的相当。
 
 <a id="series-transformer-f5569856ba"></a>
 #### MoE环游记
@@ -296,10 +312,6 @@
   - 原站分类：信息时代
   - 原站标签：积分、语言模型、attention、光滑
   - 小结摘录：本文简单推导了一下连续化的Softmax Attention，其结果类似于对Attention矩阵加Short Conv操作。虽然在自然语言任务上实测并没有发现这种连续化带来的优势，但它仍不失作为一个有趣的结果来赏析。
-- 2026-10-09 - [如何让GDN2更稳定一些？](https://spaces.ac.cn/archives/11945)
-  - 原站分类：信息时代
-  - 原站标签：矩阵、线性、RNN、attention
-  - 小结摘录：本文分析了GDN2将更新矩阵从$\\boldsymbol{I}-\\eta\\boldsymbol{k}\\boldsymbol{k}^{\\top}$推广到$\\boldsymbol{I}-\\eta\\boldsymbol{k}\\boldsymbol{j}^{\\top}$后可能出现的稳定性问题，并讨论了相应的应对策略。
 - 2026-08-09 - [除了交叉熵，LM Loss还有什么选择？](https://spaces.ac.cn/archives/11854)
   - 原站分类：数学研究
   - 原站标签：最优、语言模型、损失函数、梯度

@@ -9443,5 +9443,12 @@
     "title": "Bytepiece 0.8.0：更高效的Unigram Tokenizer",
     "markdown_sha256": "4627c55294c9e1a63c6c50e7102b2a08f5a96ca6e568874f9f7d884325ffaae4",
     "converter_version": 1
+  },
+  "12029": {
+    "status": "verified",
+    "checked_at": "2026-12-02T12:51:21+00:00",
+    "title": "如何让GDN2更稳定一些？（二）",
+    "markdown_sha256": "61c250457be03886a6bbb8cad46414908974f3aeaaddbd4c1fcf22667f4f6401",
+    "converter_version": 1
   }
 }

@@ -1,5 +1,28 @@
 [
   {
+    "id": "12029",
+    "title": "如何让GDN2更稳定一些？（二）",
+    "url": "https://spaces.ac.cn/archives/12029",
+    "date": "2026-12-02",
+    "source_category": "信息时代",
+    "source_tags": [
+      "矩阵",
+      "线性",
+      "RNN",
+      "attention",
+      "投影"
+    ],
+    "source_summary": "本文从理论上推广了上一篇对GDN2稳定性的修正方案，其核心突破口在于转换视角——从“硬算谱范数再判断是否大于1”到“将谱范数是否大于1转化为等价但更易于计算的判据”，最终得到的结果是上文的严格推广，并且计算复杂度跟原本的相当。",
+    "metadata_checked_at": "2026-12-02T12:51:21+00:00",
+    "topics": [
+      "大模型与Transformer"
+    ],
+    "series": "如何让GDN2更稳定一些？",
+    "series_index": 2,
+    "level": null,
+    "series_topic": "大模型与Transformer"
+  },
+  {
     "id": "12024",
     "title": "Bytepiece 0.8.0：更高效的Unigram Tokenizer",
     "url": "https://spaces.ac.cn/archives/12024",
@@ -174,7 +197,7 @@
   },
   {
     "id": "11945",
-    "title": "如何让GDN2更稳定一些？",
+    "title": "如何让GDN2更稳定一些？（一）",
     "url": "https://spaces.ac.cn/archives/11945",
     "date": "2026-10-09",
     "source_category": "信息时代",
@@ -187,12 +210,12 @@
     "source_summary": "本文分析了GDN2将更新矩阵从$\\boldsymbol{I}-\\eta\\boldsymbol{k}\\boldsymbol{k}^{\\top}$推广到$\\boldsymbol{I}-\\eta\\boldsymbol{k}\\boldsymbol{j}^{\\top}$后可能出现的稳定性问题，并讨论了相应的应对策略。",
     "metadata_checked_at": "2026-10-10T08:42:35+00:00",
     "topics": [
-      "大模型与Transformer",
-      "数学工具"
+      "大模型与Transformer"
     ],
-    "series": null,
-    "series_index": null,
-    "level": null
+    "series": "如何让GDN2更稳定一些？",
+    "series_index": 1,
+    "level": null,
+    "series_topic": "大模型与Transformer"
   },
   {
     "id": "11928",
