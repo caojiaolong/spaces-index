@@ -50,7 +50,8 @@ def test_readme_contains_topic_links_and_stats():
     assert "2025-11-17" in readme
     assert "## 目录" in readme
     assert "展开完整主题、系列与非系列目录" in readme
-    assert "assets/readme-hero.svg" in readme
+    assert '<source media="(prefers-reduced-motion: reduce)" srcset="assets/readme-hero.svg">' in readme
+    assert 'src="assets/readme-hero-animated.svg"' in readme
     assert "https://caojiaolong.github.io/spaces-index/" in readme
     assert "非官方、非商业知识库" in readme
     assert "公开构建包含全站通过校验且未下架的正文" in readme
@@ -58,6 +59,7 @@ def test_readme_contains_topic_links_and_stats():
     assert "[使用与维护文档](docs/README.md)" in readme
     assert "[大模型与Transformer](docs/topics/transformer.md)" in readme
     assert "## 最近更新" in readme
+    assert 'href="#最近更新"' in readme and "2026-12-02 · 正文检索与断点续读" in readme
     assert "2026-09-07 · 现代学术画廊与阅读体验升级" in readme
     assert "非系列文章以及已读/未读组合筛选" in readme
     assert "阅读进度只保存在当前浏览器，不会上传" in readme

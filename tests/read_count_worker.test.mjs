@@ -45,3 +45,15 @@ test("invalid paths, foreign origins and rate-limited writes never touch D1", as
   assert.equal((await worker.fetch(request("POST"), env)).status, 429);
   assert.equal((await worker.fetch(request("DELETE"), env)).status, 405);
 });
+
+test("the collection reads counts in one query without incrementing or accepting writes", async () => {
+  const address = "https://worker.example/views";
+  const env = { SITE_ORIGIN: origin, COUNTS: { prepare(sql) {
+    assert.match(sql, /^SELECT article_id, views FROM article_views$/);
+    return { all: async () => ({ results: [{ article_id: "12", views: 4 }] }) };
+  } } };
+  const response = await worker.fetch(request("GET", origin, address), env);
+  assert.deepEqual(await response.json(), { counts: { 12: 4 } });
+  assert.equal((await worker.fetch(request("POST", origin, address), env)).status, 405);
+  assert.equal((await worker.fetch(request("GET", "https://other.example", address), env)).status, 403);
+});

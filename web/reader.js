@@ -113,6 +113,56 @@
   function returnRoute(value) {
     return value === "#/" || (typeof value === "string" && /^#\/(?:explore|topics|series)(?:[/?]|$)/.test(value)) ? value : "#/explore";
   }
+  function summaryMathTarget(node) {
+    const source = node.textContent;
+    const hasMath = /\$|\\(?:\(|\[|begin\{)/;
+    if (!hasMath.test(source)) return null;
+    if (!source.endsWith("…") || !source.includes("\\begin{")) return node;
+    // A cut-off array can contain complete inner environments. Keep that
+    // entire fragment literal while still typesetting any preceding formulas.
+    const open = [];
+    for (const match of source.matchAll(/\\(begin|end)\{([^{}]+)\}/g)) {
+      if (match[1] === "begin") open.push(match);
+      else if (open.at(-1)?.[2] === match[2]) open.pop();
+    }
+    if (!open.length) return node;
+    const end = open[0].index;
+    const prefix = source.slice(0, end);
+    if (!hasMath.test(prefix)) return null;
+    const span = document.createElement("span");
+    span.textContent = prefix;
+    node.replaceChildren(span, source.slice(end));
+    return span;
+  }
+  function typesetSummaries(view) {
+    const summaries = [...view.querySelectorAll(".post-summary:not(.body-excerpt)")].map(summaryMathTarget).filter(Boolean);
+    if (!summaries.length) return;
+    const originals = summaries.map(node => node.textContent);
+    // Serialize list rendering with the reader, which owns its equation labels.
+    mathQueue = mathQueue.then(async () => {
+      if (!summaries[0].isConnected) return;
+      await ensureMathJax();
+      if (!summaries[0].isConnected) return;
+      MathJax.texReset();
+      let items;
+      try {
+        await MathJax.typesetPromise(summaries);
+        items = MathJax.startup.document.getMathItemsWithin(summaries);
+      } finally {
+        MathJax.typesetClear(summaries);
+      }
+      for (const item of items) {
+        const formula = item.typesetRoot;
+        if (!formula || item.display === null) continue;
+        // A reference to a label in the full article has no number in an excerpt.
+        if (formula.querySelector("mjx-merror, [data-mml-node=merror]") || /\\(?:eqref|ref)\{/.test(item.math)) {
+          formula.replaceWith(item.start.delim + item.math + item.end.delim);
+        }
+      }
+    }).catch(() => {
+      summaries.forEach((node, index) => { node.textContent = originals[index]; });
+    });
+  }
   function href(id, from) {
     return `#/article/${id}?from=${encodeURIComponent(returnRoute(from))}`;
   }
@@ -294,7 +344,6 @@
   imageViewer.addEventListener("close", () => {
     endImageDrag();
     document.body.classList.remove("image-viewer-open");
-    viewerImage.removeAttribute("src");
     if (current() && imageOrigin?.isConnected) {
       imageOrigin.focus({ preventScroll: true });
       scrollTo({ top: scrollY + imageOrigin.getBoundingClientRect().top - imageOffset, behavior: "instant" });
@@ -360,6 +409,7 @@
   }, { signal });
   const equationOrigins = [];
   const mirrorFor = articleId => catalog.posts.find(post => post.id === articleId)?.mirror;
+  const minReadingSize = 14, maxReadingSize = 22;
   let readingSize = 18;
   let refreshReadingLayout = () => {};
   let flushReadingProgress = () => {};
@@ -375,24 +425,42 @@
   }
   const mathResize = new ResizeObserver(fitInlineMath);
   mathResize.observe(articleNode);
-  try { readingSize = Math.max(16, Math.min(22, Number(localStorage.getItem("spaces-reader-font")) || 18)); } catch { /* Default size. */ }
+  try { readingSize = Number(localStorage.getItem("spaces-reader-font")) || 18; } catch { /* Default size. */ }
   function resizeText(delta) {
-    readingSize = Math.max(16, Math.min(22, readingSize + delta));
+    readingSize = Math.max(minReadingSize, Math.min(maxReadingSize, readingSize + delta));
     articleNode.style.setProperty("--reading-size", `${readingSize}px`);
+    $("#font-smaller").disabled = readingSize <= minReadingSize;
+    $("#font-larger").disabled = readingSize >= maxReadingSize;
     try { localStorage.setItem("spaces-reader-font", String(readingSize)); } catch { /* Optional preference. */ }
     requestAnimationFrame(refreshReadingLayout);
   }
   resizeText(0);
   $("#font-smaller").addEventListener("click", () => resizeText(-1));
   $("#font-larger").addEventListener("click", () => resizeText(1));
-  const mobileLayout = matchMedia("(max-width: 760px)");
-  $("#toc-panel").open = !mobileLayout.matches;
-  mobileLayout.addEventListener("change", event => { $("#toc-panel").open = !event.matches; }, { signal });
+  const familyKey = "spaces-reader-font-family";
+  const families = [{ value: "default", label: "默认" }, { value: "hei", label: "黑体" },
+    { value: "song", label: "宋体" }, { value: "kai", label: "楷体" }];
+  let preferredFamily;
+  try { preferredFamily = localStorage.getItem(familyKey); } catch { /* Use the default font. */ }
+  articleNode.dataset.font = families.find(family => family.value === preferredFamily)?.value || "default";
+  $(".reading-family").append(createSelect({
+    id: "reader-font-family", label: "正文字体", value: articleNode.dataset.font, options: families,
+    updatesInPlace: true, alignEnd: true,
+    onChange(value) {
+      articleNode.dataset.font = value;
+      try { localStorage.setItem(familyKey, value); } catch { /* Apply for this article. */ }
+      requestAnimationFrame(() => { fitInlineMath(); refreshReadingLayout(); });
+    },
+  }));
+  const inlineTools = matchMedia("(max-width: 1150px)");
+  $("#toc-panel").open = !inlineTools.matches;
+  inlineTools.addEventListener("change", event => { $("#toc-panel").open = !event.matches; }, { signal });
   function showSource(show) {
     hideEquationPreview();
     hideGptSelection();
     articleNode.hidden = show;
     sourceNode.hidden = !show;
+    (show ? sourceNode : articleNode).classList.add("reader-switched");
     $("#show-reading").setAttribute("aria-pressed", String(!show));
     $("#show-source").setAttribute("aria-pressed", String(show));
     equationReturn.hidden = show || !equationOrigins.length;
@@ -637,24 +705,12 @@
       chooseProvider(providerButtons[next].dataset.aiProvider, false); providerButtons[next].focus({ preventScroll: true });
     }, { signal });
     function positionMenu() {
-      if (!menu.open) return;
-      const anchor = $(".reader-gpt-actions").getBoundingClientRect();
-      const header = document.querySelector("#site-header")?.getBoundingClientRect().bottom || 0;
-      const nav = document.querySelector(".main-nav")?.getBoundingClientRect();
-      const minTop = Math.max(12, header + 8);
-      const maxBottom = nav && nav.top > innerHeight / 2 && nav.bottom >= innerHeight - 30 ? nav.top - 12 : innerHeight - 12;
-      if (anchor.bottom < minTop || anchor.top > maxBottom) { menu.open = false; return; }
-      menuPanel.style.maxHeight = "";
-      const height = menuPanel.getBoundingClientRect().height;
-      const below = maxBottom - anchor.bottom - 8, above = anchor.top - minTop - 8;
-      const flip = below < height && above > below;
-      menuPanel.style.maxHeight = `${Math.max(80, flip ? above : below)}px`;
-      menuPanel.style.top = flip ? "auto" : "calc(100% + 8px)";
-      menuPanel.style.bottom = flip ? "calc(100% + 8px)" : "auto";
-      const width = menuPanel.getBoundingClientRect().width;
-      menuPanel.style.left = `${Math.max(12 - anchor.left, Math.min(0, innerWidth - width - 12 - anchor.left))}px`;
+      if (menu.open && !positionDropdown($(".reader-gpt-actions"), menuPanel)) menu.open = false;
     }
     menu.addEventListener("toggle", positionMenu, { signal });
+    menu.addEventListener("focusout", event => {
+      if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+    }, { signal });
     menu.addEventListener("keydown", event => {
       if (event.key === "Escape" && menu.open) { menu.open = false; menuToggle.focus({ preventScroll: true }); }
     }, { signal });
@@ -857,6 +913,7 @@
     const post = catalog.posts.find(item => item.id === id);
     const mirror = post?.mirror;
     if (!mirror) throw new Error("这篇文章的 Markdown 尚未开放或已下架，请从索引访问原文。");
+    options.onOpen?.(id);
     const response = await fetch(SpacesMirror.path(id, "json"), { cache: "no-store", signal });
     if (!response.ok) throw new Error("Markdown 暂不可用，请阅读原文。");
     const article = await response.json();
@@ -872,7 +929,8 @@
     $("#reader-number").textContent = `ARTICLE / ${id.padStart(5, "0")}`;
     if (topic) { $("#reader-topic").textContent = topic; $("#reader-topic").href = `#/topics/${encodeURIComponent(topic)}`; }
     if (post?.seriesId) {
-      $("#reader-series").hidden = false; $("#reader-series").textContent = `${post.series} ${post.seriesIndex != null ? `· 第 ${post.seriesIndex} 篇` : ""} ↗`;
+      $("#reader-series").hidden = false;
+      $("#reader-series").replaceChildren(articleIcon("series"), `${post.series} ${post.seriesIndex != null ? `· 第 ${post.seriesIndex} 篇` : ""} ↗`);
       $("#reader-series").href = `#/series/${post.seriesId}`;
       const series = catalog.series.find(item => item.id === post.seriesId);
       const position = series?.postIds.indexOf(id) ?? -1;
@@ -887,7 +945,17 @@
       }
     }
     const fragment = document.createDocumentFragment();
-    for (const node of article.tree) fragment.append(render(node, article.images || {}));
+    const bodyStart = article.tree.findIndex(node => node?.tag === "hr") + 1;
+    article.tree.forEach((node, index) => {
+      let element = render(node, article.images || {});
+      if (index >= bodyStart && (typeof node !== "string" || node.trim())) {
+        if (element.nodeType === Node.TEXT_NODE) {
+          const span = document.createElement("span"); span.append(element); element = span;
+        }
+        element.dataset.bodyBlock = String(index);
+      }
+      fragment.append(element);
+    });
     articleNode.replaceChildren(fragment);
     formatImageCaptions(article.captions || []);
     const validationNote = mirror.formulaCount == null ? "正文逐字校验通过；原文公式定界符存在异常。" : `正文与 ${mirror.formulaCount} 段公式通过自动一致性校验。`;
@@ -904,23 +972,42 @@
     }
     articleNode.querySelector(":scope > h1")?.remove();
     articleNode.querySelector(":scope > hr")?.remove();
+    const blocks = [...articleNode.querySelectorAll("[data-body-block]")];
+    const match = normalizeText(options.match);
+    const blockMatches = node => normalizeText(node.textContent).includes(match) ||
+      [...node.querySelectorAll("img")].some(img => normalizeText(img.alt).includes(match));
+    let hit;
+    if (match) {
+      const indexed = blocks.find(node => node.dataset.bodyBlock === options.block);
+      const target = indexed || blocks.find(blockMatches);
+      if (target) hit = [...target.querySelectorAll("p, li, td, pre")].find(blockMatches) || target;
+    }
     const characters = articleNode.textContent.replace(/\s/g, "").length;
     $("#reader-length").textContent = `约 ${Math.max(1, Math.ceil(characters / 400))} 分钟阅读`;
     if (catalog.readCountsEndpoint) {
+      const label = $("#reader-views");
+      label.dataset.viewCount = id;
+      updateViewCountLabel(label);
       const showReadCount = async () => {
         if (!current() || document.visibilityState !== "visible") return;
         document.removeEventListener("visibilitychange", showReadCount);
         const count = await fetchReadCount(catalog.readCountsEndpoint, id);
-        if (!current() || count === null) return;
-        const label = $("#reader-views");
-        label.textContent = `阅读量 ${count.toLocaleString("zh-CN")}`;
-        label.hidden = false;
+        recordViewCount(id, count);
       };
       document.addEventListener("visibilitychange", showReadCount, { signal });
       void showReadCount();
     }
     const toc = $("#reader-toc"); toc.replaceChildren();
     const headings = [...articleNode.querySelectorAll("h2, h3")];
+    let requestedHeading = options.section;
+    let wasAtEnd = false;
+    function clearRequestedHeading() { requestedHeading = null; }
+    for (const type of ["wheel", "touchstart", "pointerdown"]) {
+      window.addEventListener(type, clearRequestedHeading, { passive: true, signal });
+    }
+    window.addEventListener("keydown", event => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) clearRequestedHeading();
+    }, { signal });
     headings.forEach((heading, index) => {
       heading.id = `section-${index + 1}`;
       const link = document.createElement("a");
@@ -933,6 +1020,7 @@
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         showSource(false);
+        requestedHeading = heading.id;
         heading.scrollIntoView({ block: "start", behavior: "auto" });
         heading.focus({ preventScroll: true });
         requestAnimationFrame(updateProgress);
@@ -942,6 +1030,39 @@
     if (!headings.length) toc.textContent = "本篇没有章节标题";
     let scrollQueued = false;
     let readingReady = false;
+    const placeKey = "spaces-reader-place-" + id;
+    const readingLine = () => document.querySelector("#site-header").getBoundingClientRect().bottom + 20;
+    let lastPlace = "";
+    function savePlace() {
+      if (!readingReady || !current() || articleNode.hidden || !blocks.length) return;
+      const line = readingLine();
+      if (articleNode.getBoundingClientRect().top > line) return;
+      // DOM order follows the verified body even after figures and formulas are laid out.
+      let low = 0, high = blocks.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (blocks[mid].getBoundingClientRect().top <= line) low = mid + 1;
+        else high = mid;
+      }
+      const block = blocks[Math.max(0, low - 1)], box = block.getBoundingClientRect();
+      const fraction = Math.max(0, Math.min(1, (line - box.top) / Math.max(1, box.height)));
+      const value = JSON.stringify({ block: block.dataset.bodyBlock, fraction: +fraction.toFixed(3), hash: mirror.sha256 });
+      if (lastPlace === value) return;
+      lastPlace = value;
+      try { localStorage.setItem(placeKey, value); } catch { /* Progress still works without storage. */ }
+    }
+    function restorePlace() {
+      let place;
+      try { place = JSON.parse(localStorage.getItem(placeKey)); } catch { /* Older records only have a percentage. */ }
+      const block = place?.hash === mirror.sha256 && blocks.find(node => node.dataset.bodyBlock === place.block);
+      if (block && Number.isFinite(place.fraction) && place.fraction >= 0 && place.fraction <= 1) {
+        const box = block.getBoundingClientRect();
+        scrollBy({ top: box.top + box.height * place.fraction - readingLine(), behavior: "instant" });
+      } else if (options.percent > 0) {
+        const box = articleNode.getBoundingClientRect();
+        scrollBy({ top: box.top - readingLine() + Math.max(0, box.height - innerHeight + readingLine()) * options.percent / 100, behavior: "instant" });
+      }
+    }
     function updateProgress() {
       scrollQueued = false;
       if (!current() || articleNode.hidden || imageViewer.open || $("#gpt-handoff").open) return;
@@ -954,25 +1075,39 @@
           insetTop: document.querySelector("#site-header")?.getBoundingClientRect().bottom || 0, insetBottom });
         // Lazy images must settle before the end of a shorter provisional layout
         // can count as completion; failed image loads retain their source link.
-        if (progress === 100 && [...articleNode.querySelectorAll("img")].some(image => !image.complete)) progress = 99;
+        if (progress === 100) {
+          for (const image of articleNode.querySelectorAll("img")) {
+            if (image.complete) continue;
+            // A TOC jump can skip an image's lazy-loading viewport entirely.
+            image.loading = "eager";
+            progress = 99;
+          }
+        }
         options.onProgress?.(progress);
       }
-      $("#reading-percent").textContent = `${options.getProgress?.() || 0}%`;
-      const currentHeading = [...headings].reverse().find(heading => heading.getBoundingClientRect().top < 180) || headings[0];
+      const atEnd = Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1;
+      if (wasAtEnd && !atEnd) requestedHeading = null;
+      wasAtEnd = atEnd;
+      const requested = requestedHeading && headings.find(heading => heading.id === requestedHeading);
+      const currentHeading = atEnd && (requested || scrollY > 0)
+        ? (requested && requested.getBoundingClientRect().top >= 0 ? requested : headings.at(-1))
+        : headings.findLast(heading => heading.getBoundingClientRect().top < 180) || headings[0];
       for (const link of toc.querySelectorAll("a")) {
         const active = link.dataset.target === currentHeading?.id; link.classList.toggle("is-current", active);
         if (active) link.setAttribute("aria-current", "location"); else link.removeAttribute("aria-current");
       }
     }
     refreshReadingLayout = updateProgress;
-    flushReadingProgress = updateProgress;
+    flushReadingProgress = () => { savePlace(); updateProgress(); };
+    addEventListener("scrollend", savePlace, { signal });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) savePlace(); }, { signal });
     addEventListener("scroll", () => { if (!scrollQueued) { scrollQueued = true; requestAnimationFrame(updateProgress); } }, { passive: true, signal });
     addEventListener("resize", () => requestAnimationFrame(updateProgress), { signal });
     readingResize = new ResizeObserver(() => requestAnimationFrame(updateProgress));
     readingResize.observe(articleNode);
     articleNode.addEventListener("load", updateProgress, { capture: true, signal });
     articleNode.addEventListener("error", updateProgress, { capture: true, signal });
-    addEventListener("pagehide", updateProgress, { signal });
+    addEventListener("pagehide", flushReadingProgress, { signal });
     updateProgress();
     sourceNode.value = markdown;
     installAi(title, markdown);
@@ -980,21 +1115,20 @@
     status.textContent = validationNote + "正在排版公式…";
     $("#show-source").addEventListener("click", () => showSource(true));
     $("#show-reading").addEventListener("click", () => showSource(false));
+    $("#share-article").addEventListener("click", event =>
+      SpacesMirror.shareArticle(id, $("#reader-copy-status"), { localPreview: catalog.localPreview }, event.currentTarget), { signal });
     $("#copy-markdown").addEventListener("click", async () => {
       try {
         await SpacesMirror.copy(markdown);
-        if (current()) $("#reader-copy-status").textContent = "已复制完整 Markdown，包含作者署名、原文链接与许可说明。";
+        if (current()) SpacesMirror.copied($("#copy-markdown"), $("#reader-copy-status"), "Markdown 已复制");
       } catch {
         if (!current()) return;
+        $("#copy-markdown").classList.remove("is-copied");
         showSource(true); sourceNode.select();
-        status.textContent = $("#reader-copy-status").textContent = "浏览器未允许自动复制。已选中完整 Markdown，请按 Ctrl+C（或 ⌘C）复制。";
+        $("#reader-copy-status").textContent = "浏览器未允许自动复制。已选中完整 Markdown，请按 Ctrl+C（或 ⌘C）复制。";
       }
     }, { signal });
-    $("#download-markdown").addEventListener("click", () => {
-      const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
-      const link = document.createElement("a"); link.href = url; link.download = `spaces-${id}.md`;
-      document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+    $("#download-markdown").addEventListener("click", () => SpacesMirror.download(id, markdown), { signal });
     mathQueue = mathQueue.catch(() => {}).then(async () => {
       try {
         await ensureMathJax();
@@ -1013,14 +1147,26 @@
         installMathInteractions();
         const usedCompatibility = MathJax.startup.document.getMathItemsWithin([articleNode])
           .some(item => adaptedMathItems.has(item));
-        status.textContent = articleNode.querySelector('mjx-merror, [data-mml-node="merror"]')
+        const mathError = articleNode.querySelector('mjx-merror, [data-mml-node="merror"]');
+        status.textContent = mathError
           ? "部分公式无法排版；Markdown 保留了原始 LaTeX，请结合源码与原文阅读。"
           : validationNote + "公式已排版。" + (usedCompatibility ? "部分公式使用兼容格式，Markdown 保留原始 LaTeX。" : "");
+        if (!mathError && mirror.formulaCount != null && !usedCompatibility) {
+          const credits = $("#reader-credits");
+          const details = credits.querySelector("details");
+          if (details) details.querySelector("summary").textContent = "查看署名、来源、许可与正文校验";
+          (details || credits).append(status);
+        }
       } catch {
         if (current()) status.textContent = "公式排版失败，已保留原始 LaTeX，可查看源码或原文。";
       }
       if (!current()) return;
       options.onReady?.(post);
+      if (hit) {
+        hit.classList.add("search-passage");
+        hit.scrollIntoView({ block: "start", behavior: "instant" });
+        setTimeout(() => hit.classList.remove("search-passage"), 3000);
+      } else if (options.resume) restorePlace();
       const section = options.section;
       if (/^section-[1-9]\d*$/.test(section || "")) $("#" + section)?.scrollIntoView({ block: "start" });
       if (options.equation) jumpToEquation(options.equation);
@@ -1059,5 +1205,5 @@
     if (window.MathJax?.typesetClear) MathJax.typesetClear([articleNode]);
   };
   }
-  window.SpacesReader = { mount, href, returnRoute, readingPercent };
+  window.SpacesReader = { mount, href, returnRoute, readingPercent, typesetSummaries };
 })();

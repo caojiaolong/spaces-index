@@ -4,6 +4,9 @@ compatibility_date = "2025-09-01"
 workers_dev = true
 preview_urls = false
 
+[dev]
+host = "127.0.0.1"
+
 [[routes]]
 pattern = "read-count.caojiaolong.top"
 custom_domain = true

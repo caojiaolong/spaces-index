@@ -31,12 +31,47 @@
     try { root.localStorage.setItem(AI_PREFERENCE, provider.id); } catch { /* Use this choice for the current article. */ }
     return provider;
   }
-  function publicMarkdownUrl(id, { baseUrl = root.document?.baseURI, localPreview = false } = {}) {
+  function publicSiteBase({ baseUrl = root.document?.baseURI, localPreview = false } = {}) {
     let base;
     try { base = new URL(baseUrl || PUBLIC_BASE); } catch { base = new URL(PUBLIC_BASE); }
     const privateHost = /^(localhost|.*\.(localhost|local)|[^.]+|[\d.]+|\[.*\])$/i.test(base.hostname);
     if (localPreview || base.protocol !== "https:" || privateHost || base.username || base.password) base = new URL(PUBLIC_BASE);
-    return new URL(path(id), new URL(".", base)).href;
+    return new URL(".", base);
+  }
+  function publicMarkdownUrl(id, options) {
+    return new URL(path(id), publicSiteBase(options)).href;
+  }
+  const feedbackTimers = new WeakMap();
+  function copied(button, status, message) {
+    const confirmation = root.document.createElement("span");
+    confirmation.className = "copy-confirmation";
+    confirmation.textContent = message;
+    status.replaceChildren(confirmation);
+    button.classList.add("is-copied");
+    clearTimeout(feedbackTimers.get(button));
+    feedbackTimers.set(button, setTimeout(() => {
+      button.classList.remove("is-copied");
+      confirmation.remove();
+    }, 2200));
+  }
+  async function shareArticle(id, status, options, button) {
+    const url = new URL(`#/article/${encodeURIComponent(id)}`, publicSiteBase(options)).href;
+    status.replaceChildren();
+    try {
+      await copy(url);
+      copied(button, status, "文章链接已复制");
+    } catch {
+      if (!status.isConnected) return;
+      button.classList.remove("is-copied");
+      const input = root.document.createElement("input");
+      input.className = "share-link-fallback";
+      input.setAttribute("aria-label", "文章分享链接");
+      input.readOnly = true;
+      input.value = url;
+      status.replaceChildren("请手动复制链接 ", input);
+      input.focus({ preventScroll: true });
+      input.select();
+    }
   }
   function questionPrompt({ id, title, markdownUrl, selection = "", partialFormulas = [], markdown }) {
     path(id);
@@ -80,11 +115,24 @@
     if (!response.ok) throw new Error("Markdown 暂不可用，可能已下架，请阅读原文。");
     return verify(await response.text(), expected);
   }
+  function download(id, markdown) {
+    const credit = "> Markdown 下载来源：[科学空间索引（GitHub）](https://github.com/caojiaolong/spaces-index)";
+    // The first horizontal rule separates the attribution from the verified body.
+    const exported = markdown.replace("\n\n---\n", `\n>\n${credit}\n\n---\n`);
+    const url = URL.createObjectURL(new Blob([exported], { type: "text/markdown;charset=utf-8" }));
+    const link = root.document.createElement("a");
+    link.href = url;
+    link.download = `spaces-${id}.md`;
+    root.document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   async function copy(text) {
     if (!root.navigator.clipboard?.writeText) throw new Error("浏览器不允许复制，请在 Markdown 源码视图中手动全选复制。");
     await root.navigator.clipboard.writeText(text);
   }
-  root.SpacesMirror = { path, verify, load, copy, publicMarkdownUrl, questionPrompt,
+  root.SpacesMirror = { path, verify, load, download, copy, copied, publicMarkdownUrl, shareArticle, questionPrompt,
     aiProviders, aiProvider, aiUrl, preferredAi, setPreferredAi };
   if (typeof module !== "undefined") module.exports = root.SpacesMirror;
 })(typeof window === "undefined" ? globalThis : window);

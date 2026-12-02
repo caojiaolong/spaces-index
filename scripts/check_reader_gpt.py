@@ -10,15 +10,16 @@ import json
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
 try:
+    from .check_local_preview import assert_markdown_download
     from .paths import ROOT, ARTICLES_DIR, PREVIEW_DIR
 except ImportError:
+    from check_local_preview import assert_markdown_download
     from paths import ROOT, ARTICLES_DIR, PREVIEW_DIR
 
 
@@ -217,7 +218,7 @@ def main():
             assert multi.endswith(ddpm.evaluate("n => n.nextElementSibling.firstChild.textContent.slice(0,6)"))
 
             # Full-copy fallback contains the verified Markdown unchanged and
-            # permits downloading the same file from the modal.
+            # permits exporting the article with project attribution from the modal.
             page.locator("#gpt-options summary").click()
             page.locator("#copy-gpt-full").click()
             page.wait_for_function("document.querySelector('#gpt-handoff-status').textContent.includes('已复制')")
@@ -226,7 +227,7 @@ def main():
             assert clipboard() == whole
             with page.expect_download() as downloaded:
                 page.locator("#gpt-handoff-download").click()
-            assert Path(downloaded.value.path()).read_bytes() == markdown.encode("utf8")
+            assert_markdown_download(downloaded.value, "9119", markdown)
             page.keyboard.press("Escape")
             assert page.locator("#gpt-handoff").is_hidden()
             assert not page.locator("body").evaluate("n => n.classList.contains('gpt-handoff-open')")

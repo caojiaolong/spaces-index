@@ -40,12 +40,15 @@ def main():
             link = page.locator('.post-card h3 a[href^="#/article/"]').nth(2)
             assert link.get_attribute("target") is None
             card = link.locator("xpath=ancestor::article")
-            assert card.locator(".mirror-actions").inner_text().splitlines() == ["查看原文 ↗", "下载 Markdown", "复制 Markdown"]
+            actions = card.locator(".mirror-actions")
+            assert actions.get_by_role("link", name="查看原文 ↗").is_visible()
+            assert actions.get_by_role("button", name="下载 Markdown").is_visible()
+            assert actions.get_by_role("button", name="复制 Markdown").is_visible()
             link.scroll_into_view_if_needed()
             page.evaluate("window.originalHeader = document.querySelector('#site-header')")
             position = page.evaluate("scrollY")
             link.click()
-            page.locator("#reader-status").wait_for()
+            page.locator("#reader-status").wait_for(state="attached")
             page.wait_for_function("document.querySelector('#reader-status').textContent.includes('已排版')")
             assert page.evaluate("originalHeader === document.querySelector('#site-header')")
             assert page.locator('.main-nav a[data-nav="explore"]').get_attribute("aria-current") == "page"
@@ -67,7 +70,7 @@ def main():
             assert page.url.endswith(search)
             page.wait_for_function("expected => Math.abs(scrollY - expected) < 5", arg=position)
             page.go_back()
-            page.locator("#reader-status").wait_for()
+            page.locator("#reader-status").wait_for(state="attached")
             page.wait_for_function("document.querySelector('#reader-status').textContent.includes('已排版')")
             assert page.locator("#reader-progress [role=progressbar]").get_attribute("aria-valuenow") == "100"
             assert page.evaluate("originalHeader === document.querySelector('#site-header')")

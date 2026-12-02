@@ -19,17 +19,24 @@ export default {
       "Vary": "Origin",
     };
     const id = url.pathname.match(/^\/views\/([1-9]\d{0,14})$/)?.[1];
-    if (!id) return new Response(null, { status: 404, headers });
+    const collection = url.pathname === "/views";
+    if (!id && !collection) return new Response(null, { status: 404, headers });
+    const allow = collection ? "GET, OPTIONS" : "GET, POST, OPTIONS";
     const { method } = request;
     if (method === "OPTIONS") {
       return new Response(null, { status: 204, headers: {
-        ...headers, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        ...headers, "Access-Control-Allow-Methods": allow,
       } });
     }
-    if (method !== "GET" && method !== "POST") {
-      return new Response(null, { status: 405, headers: { ...headers, "Allow": "GET, POST, OPTIONS" } });
+    if (method !== "GET" && (collection || method !== "POST")) {
+      return new Response(null, { status: 405, headers: { ...headers, Allow: allow } });
     }
     try {
+      if (collection) {
+        const { results } = await env.COUNTS.prepare("SELECT article_id, views FROM article_views").all();
+        return Response.json({ counts: Object.fromEntries(results.map(row => [row.article_id, row.views])) },
+          { headers: { ...headers, "Cache-Control": "private, max-age=30" } });
+      }
       if (method === "POST") {
         const key = request.headers.get("CF-Connecting-IP") || "unknown";
         const { success } = await env.VIEW_WRITES.limit({ key });

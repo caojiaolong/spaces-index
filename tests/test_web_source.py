@@ -49,6 +49,7 @@ def test_web_shell_has_all_views_and_expected_runtime_assets():
         "./library.js",
         "./mirror.js",
         "./reader.js",
+        "./explore.js",
         "./app.js",
         "https://static.cloudflareinsights.com/beacon.min.js",
     ]

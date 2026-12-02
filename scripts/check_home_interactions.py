@@ -94,20 +94,21 @@ def main():
             still()
 
             card = page.locator(".post-card").first
-            arrow = card.locator("a.post-arrow")
-            assert arrow.get_attribute("href") == card.locator("h3 a").get_attribute("href")
-            assert arrow.get_attribute("aria-label").startswith("阅读文章：")
-            assert arrow.evaluate("n => n.tabIndex") == 0
-            arrow.scroll_into_view_if_needed()
+            article_link = card.locator("h3 a")
+            assert article_link.locator(".post-title-arrow").get_attribute("aria-hidden") == "true"
+            assert article_link.evaluate("n => n.tabIndex") == 0
+            article_link.scroll_into_view_if_needed()
+            card.screenshot(path=str(output / "article-card-desktop.png"))
             position = page.evaluate("scrollY")
-            target = arrow.get_attribute("href")
-            arrow.click()
+            target = article_link.get_attribute("href")
+            assert card.locator(f'a[href="{target}"]').count() == 1
+            article_link.click()
             ready()
             assert page.url.endswith(target)
             page.go_back()
             page.locator(".post-card").first.wait_for()
             page.wait_for_function("y => Math.abs(scrollY - y) < 4", arg=position)
-            arrow.focus()
+            article_link.focus()
             page.keyboard.press("Enter")
             ready()
             assert page.url.endswith(target)
@@ -138,13 +139,13 @@ def main():
             assert page.locator(".sculpture-toggle").count() == 0
             page.screenshot(path=str(output / "surface-mobile.png"))
             page.emulate_media(reduced_motion="reduce")
-            arrow.wait_for()
-            assert arrow.is_visible()
-            assert arrow.evaluate("n => n.getBoundingClientRect().width") >= 40
+            article_link.wait_for()
+            assert article_link.is_visible()
+            assert article_link.evaluate("n => n.getBoundingClientRect().width") >= 40
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
-            arrow.scroll_into_view_if_needed()
-            page.screenshot(path=str(output / "article-arrow-mobile.png"))
-            arrow.click()
+            article_link.scroll_into_view_if_needed()
+            card.screenshot(path=str(output / "article-card-mobile.png"))
+            article_link.click()
             ready()
             assert page.locator("#article").is_visible()
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
@@ -158,10 +159,11 @@ def main():
             page.route("**/catalog.json", hide_mirror)
             page.goto(origin)
             page.reload()
-            arrow.wait_for()
-            assert arrow.get_attribute("href") == f"https://spaces.ac.cn/archives/{missing_id}"
-            assert arrow.get_attribute("target") == "_blank"
-            assert "noopener" in arrow.get_attribute("rel")
+            article_link.wait_for()
+            assert article_link.get_attribute("href") == f"https://spaces.ac.cn/archives/{missing_id}"
+            assert article_link.get_attribute("target") == "_blank"
+            assert "noopener" in article_link.get_attribute("rel")
+            assert card.locator(".mirror-actions").count() == 0
             page.unroute("**/catalog.json")
 
             page.set_viewport_size({"width": 1440, "height": 1000})
@@ -174,16 +176,47 @@ def main():
             old_shape = page.evaluate("previousSurface.querySelector('.sculpture-mesh path').getAttribute('d')")
             page.wait_for_timeout(220)
             assert old_shape == page.evaluate("previousSurface.querySelector('.sculpture-mesh path').getAttribute('d')")
+
+            # Consecutive key presses must reach the listbox immediately, and
+            # selecting a second topic must keep focus on that same option.
+            page.locator('.main-nav a[data-nav="explore"]').click()
+            category = page.locator("#category-filter-trigger")
+            category.click()
+            assert page.locator("#category-filter-listbox [aria-selected=true]").inner_text().strip() == "全部分类"
+            page.locator("#explore-search").click()
+            assert category.get_attribute("aria-expanded") == "false"
+            trigger = page.locator("#topic-filter-trigger")
+            trigger.press("ArrowDown")
+            page.keyboard.press("Enter")
+            page.wait_for_function("document.activeElement.id === 'topic-filter-option-0' && document.activeElement.ariaSelected === 'true'")
+            page.keyboard.press("ArrowDown")
+            page.keyboard.press("Enter")
+            page.wait_for_function("document.activeElement.id === 'topic-filter-option-1' && document.activeElement.ariaSelected === 'true'")
+            assert page.locator("#topic-filter-listbox [aria-selected=true]").count() == 2
+            # Long combinations used to push the sticky filter controls over
+            # the first article even though the document itself did not overflow.
+            for index in (3, 5, 7):
+                option = page.locator(f"#topic-filter-option-{index}")
+                option.click()
+                page.wait_for_function("id => document.getElementById(id)?.ariaSelected === 'true'", arg=f"topic-filter-option-{index}")
+            panel_box = page.locator("#filters-panel").bounding_box()
+            menu_box = page.locator("#topic-filter-listbox").bounding_box()
+            results_box = page.locator("#page-results").bounding_box()
+            assert abs(menu_box["width"] - panel_box["width"]) < 1
+            assert menu_box["x"] + menu_box["width"] <= results_box["x"]
+            assert page.locator(".view").evaluate("n => getComputedStyle(n).animationName") == "none"
+            page.keyboard.press("Escape")
+            assert trigger.evaluate("n => n === document.activeElement")
             assert not errors, errors
             browser.close()
     finally:
         server.shutdown()
         server.server_close()
-    result = {"article_arrow_mouse_and_keyboard": True, "mobile_arrow": True, "continuation_opens_article": True,
+    result = {"article_title_mouse_and_keyboard": True, "mobile_article_link": True, "continuation_opens_article": True,
               "scroll_restored": True, "missing_mirror_original_link": True, "surface_morphing": True,
               "automatic_pause_visibility_and_reduced_motion": True, "surface_stays_in_bounds": True,
               "no_animation_toggle": True,
-              "animation_cleanup": True, "browser_errors": errors}
+              "animation_cleanup": True, "keyboard_multi_select": True, "browser_errors": errors}
     (output / "home-interactions-results.json").write_text(json.dumps(result, indent=2), encoding="utf8")
     print(json.dumps(result, indent=2))
 

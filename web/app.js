@@ -15,7 +15,6 @@ const LEVEL_LABELS = {
 
 const main = document.querySelector("#main");
 const themeButton = document.querySelector("#theme-toggle");
-const themeIcon = document.querySelector("#theme-icon");
 const themeLabel = document.querySelector("#theme-label");
 const header = document.querySelector("#site-header");
 const drawerBackdrop = document.querySelector("#drawer-backdrop");
@@ -29,7 +28,6 @@ const colorScheme = matchMedia("(prefers-color-scheme: dark)");
 const ui = {
   catalog: null,
   drawerOpen: false,
-  moreFiltersOpen: false,
   focusAfterRender: null,
   reopenSelect: null,
   inputTimer: null,
@@ -38,14 +36,11 @@ const ui = {
   readPostIds: new Set(),
   readingProgress: new Map(),
   lastReadPostId: null,
-  expandedSummaryIds: new Set(),
   readerCleanup: null,
   heroCleanup: null,
   lastHash: null,
   scrollPositions: new Map(),
 };
-
-let summaryResizeObserver = null;
 
 function createElement(tag, options = {}, children = []) {
   const element = document.createElement(tag);
@@ -92,6 +87,18 @@ function createSvgElement(tag, attrs = {}, children = []) {
     if (child) element.append(child);
   }
   return element;
+}
+
+function searchIcon() {
+  return createSvgElement("svg", { class: "ui-icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, [
+    createSvgElement("circle", { cx: 10.5, cy: 10.5, r: 6.5 }),
+    createSvgElement("path", { d: "m15.5 15.5 5 5" }),
+  ]);
+}
+
+function articleIcon(name) {
+  return createSvgElement("svg", { class: `ui-icon icon-${name}`, viewBox: "0 0 24 24", "aria-hidden": "true" },
+    [createSvgElement("use", { href: `#icon-${name}` })]);
 }
 
 function normalizeText(value) {
@@ -150,7 +157,8 @@ function validStarCount(value) {
 function showGitHubStarCount(count) {
   if (!githubLink || !githubStars) return;
   const formatted = count.toLocaleString("zh-CN");
-  githubStars.textContent = `★ ${formatted}`;
+  githubStars.textContent = formatted;
+  githubStars.hidden = false;
   githubLink.setAttribute("aria-label", `在 GitHub 查看项目，当前 ${formatted} 个 Star`);
   githubLink.title = `GitHub · ${formatted} Stars`;
 }
@@ -188,7 +196,7 @@ async function loadGitHubStarCount() {
       localStorage.setItem(GITHUB_STARS_CACHE_KEY, JSON.stringify({ count, fetchedAt: Date.now() }));
     } catch { /* Storage may be disabled. */ }
   } catch {
-    if (!cached && githubStars) githubStars.textContent = "★";
+    // Keep the cached count, or just the star if GitHub is unavailable.
   } finally {
     clearTimeout(timeout);
   }
@@ -219,9 +227,19 @@ function normalizeCatalog(raw) {
   }));
 
   const topicCounts = new Map();
+  const tagsByName = new Map();
   for (const post of posts) {
     for (const topic of post.topics) topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1);
+    const seen = new Set();
+    for (const tag of post.sourceTags) {
+      const key = normalizeText(tag);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      if (!tagsByName.has(key)) tagsByName.set(key, { tag, key, count: 0 });
+      tagsByName.get(key).count++;
+    }
   }
+  const tagOptions = [...tagsByName.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "zh-CN"));
   const rawTopics = Array.isArray(raw.topics) ? raw.topics : [];
   const topics = rawTopics.map((topic) => {
     if (typeof topic === "string") return { name: topic, count: topicCounts.get(topic) ?? 0, slug: "" };
@@ -265,6 +283,8 @@ function normalizeCatalog(raw) {
     schemaVersion: Number(raw.schemaVersion ?? 1),
     localPreview: raw.localPreview === true,
     readCountsEndpoint: typeof raw.readCountsEndpoint === "string" ? raw.readCountsEndpoint : "",
+    bodySearchIndex: raw.bodySearchIndex || "",
+    tagOptions, tagsByName,
     posts,
     topics,
     topicGroups,
@@ -390,15 +410,14 @@ function paintPostProgress(element, postId) {
   element.classList.toggle("is-complete", read);
   element.setAttribute("aria-valuenow", String(percent));
   element.setAttribute("aria-valuetext", `${read ? "已读" : "阅读进度"} ${percent}%`);
-  element.querySelector(".post-progress-label").textContent = `${read ? "已读" : "阅读"} ${percent}%`;
+  element.querySelector(".post-progress-label").textContent = read ? "已读" : "阅读";
+  element.querySelector(".post-progress-value").textContent = `${percent}%`;
   element.style.setProperty("--post-progress", `${percent}%`);
 }
 
 function syncPostProgress() {
   document.querySelectorAll("[data-post-progress]").forEach(element => paintPostProgress(element, element.dataset.postProgress));
   document.querySelectorAll("[data-reading-post]").forEach(element => element.classList.toggle("is-read", isPostRead(element.dataset.readingPost)));
-  const readerPercent = document.querySelector("#reading-percent[data-reading-post]");
-  if (readerPercent) readerPercent.textContent = `${getPostProgress(readerPercent.dataset.readingPost)}%`;
   syncReadProgressLabels();
 }
 
@@ -407,25 +426,45 @@ function recordReadingProgress(postId, value) {
   const percent = Math.floor(value);
   if (percent <= getPostProgress(postId)) return;
   mergeReadingProgress(new Map([[String(postId), percent]]));
-  rememberReadingPost(postId);
   persistReadingProgress();
   syncPostProgress();
 }
 
-function makePostProgress(post) {
+function makePostProgress(post, { valueId } = {}) {
   const element = createElement("span", {
     className: "post-reading-progress", dataset: { postProgress: post.id },
     attrs: { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": `阅读进度：${post.title}` },
   }, [createElement("span", { className: "post-progress-track", attrs: { "aria-hidden": true } }),
-    createElement("span", { className: "post-progress-label" })]);
+    createElement("span", {}, [
+      createElement("span", { className: "post-progress-label" }), " ",
+      createElement("span", { className: "post-progress-value", id: valueId }),
+    ])]);
   paintPostProgress(element, post.id);
   return element;
 }
 
-function createSelect({ id, label, value, values, options, multiple = false, onChange }) {
-  const selected = new Set(multiple ? values : [value].filter(Boolean));
-  const selectedLabels = options.filter((option) => selected.has(option.value)).map((option) => option.label);
-  const displayText = selectedLabels.length ? selectedLabels.join("、") : label;
+function positionDropdown(anchor, menu, alignEnd = false) {
+  const style = getComputedStyle(menu);
+  if (style.position === "static") return true; // Mobile filter choices expand inside the drawer.
+  const box = anchor.getBoundingClientRect();
+  const top = Math.max(12, header.getBoundingClientRect().bottom + 8);
+  const nav = document.querySelector(".main-nav");
+  const bottom = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top - 12 : innerHeight - 12;
+  if (box.bottom <= top || box.top >= bottom) return false;
+  const below = bottom - box.bottom - 6, above = box.top - top - 6;
+  const limit = parseFloat(style.getPropertyValue("--menu-limit")) || Infinity;
+  const height = Math.min(limit, menu.scrollHeight + menu.offsetHeight - menu.clientHeight);
+  const flip = below < height && above > below;
+  const width = menu.offsetWidth;
+  const left = Math.max(12, Math.min(alignEnd ? box.right - width : box.left, document.documentElement.clientWidth - width - 12));
+  menu.style.setProperty("--menu-left", `${left - box.left}px`);
+  menu.style.setProperty("--menu-room", `${Math.max(0, flip ? above : below)}px`);
+  menu.classList.toggle("opens-above", flip);
+  return true;
+}
+
+function createSelect({ id, label, value, values, options, multiple = false, updatesInPlace = false, alignEnd = false, onChange }) {
+  const selected = new Set(multiple ? values : [value ?? ""]);
   const root = createElement("div", { className: "select-control", dataset: { selectId: id } });
   const button = createElement("button", {
     className: "select-trigger",
@@ -436,20 +475,19 @@ function createSelect({ id, label, value, values, options, multiple = false, onC
       "aria-haspopup": "listbox",
       "aria-expanded": "false",
       "aria-controls": `${id}-listbox`,
-      "aria-label": selectedLabels.length ? `${label}：${displayText}` : label,
     },
   });
   const buttonText = createElement("span", {
     className: "select-trigger-text",
-    text: displayText,
   });
-  button.append(buttonText, createElement("span", { className: "select-chevron", text: "▼", attrs: { "aria-hidden": "true" } }));
+  button.append(buttonText);
 
   const menu = createElement("ul", {
     className: "select-menu",
     id: `${id}-listbox`,
     attrs: {
       role: "listbox",
+      inert: true,
       "aria-label": label,
       "aria-multiselectable": multiple ? "true" : null,
     },
@@ -457,19 +495,40 @@ function createSelect({ id, label, value, values, options, multiple = false, onC
   const optionNodes = [];
   let activeIndex = 0;
 
+  function paintSelection() {
+    const labels = [];
+    options.forEach((option, index) => {
+      const checked = selected.has(option.value);
+      optionNodes[index].setAttribute("aria-selected", String(checked));
+      if (checked) labels.push(option.label);
+    });
+    buttonText.textContent = labels.length > 1 ? `已选 ${labels.length} 项` : labels[0] || label;
+    const description = labels.join("、");
+    button.setAttribute("aria-label", description && description !== label ? `${label}：${description}` : label);
+    if (multiple && description) button.title = description;
+    else button.removeAttribute("title");
+  }
+
   function close({ focusButton = false } = {}) {
+    if (focusButton) button.focus({ preventScroll: true });
+    menu.inert = true;
     root.classList.remove("is-open");
     button.setAttribute("aria-expanded", "false");
     button.removeAttribute("aria-activedescendant");
-    if (focusButton) button.focus();
   }
 
   function focusOption(index) {
     if (!optionNodes.length) return;
     activeIndex = (index + optionNodes.length) % optionNodes.length;
     optionNodes.forEach((option, optionIndex) => option.classList.toggle("is-active", optionIndex === activeIndex));
-    optionNodes[activeIndex].focus({ preventScroll: true });
-    optionNodes[activeIndex].scrollIntoView({ block: "nearest" });
+    const item = optionNodes[activeIndex];
+    item.focus({ preventScroll: true });
+    if (getComputedStyle(menu).position === "static") item.scrollIntoView({ block: "nearest", behavior: "instant" });
+    else {
+      const delta = item.offsetTop - menu.scrollTop;
+      if (delta < 0) menu.scrollTop += delta;
+      else if (delta + item.offsetHeight > menu.clientHeight) menu.scrollTop += delta + item.offsetHeight - menu.clientHeight;
+    }
     button.setAttribute("aria-activedescendant", optionNodes[activeIndex].id);
   }
 
@@ -478,9 +537,11 @@ function createSelect({ id, label, value, values, options, multiple = false, onC
       if (openRoot !== root && openRoot._closeSelect) openRoot._closeSelect();
     });
     root.classList.add("is-open");
+    menu.inert = false;
     button.setAttribute("aria-expanded", "true");
+    if (!positionDropdown(root, menu, alignEnd)) { close({ focusButton: true }); return; }
     const selectedIndex = optionNodes.findIndex((option) => option.getAttribute("aria-selected") === "true");
-    requestAnimationFrame(() => focusOption(index ?? Math.max(0, selectedIndex)));
+    focusOption(index ?? Math.max(0, selectedIndex));
   }
 
   function choose(optionValue) {
@@ -488,21 +549,24 @@ function createSelect({ id, label, value, values, options, multiple = false, onC
       const next = new Set(selected);
       if (next.has(optionValue)) next.delete(optionValue);
       else next.add(optionValue);
-      ui.reopenSelect = id;
+      ui.reopenSelect = { id, index: options.findIndex(option => option.value === optionValue) };
       onChange([...next]);
     } else {
-      close();
-      ui.focusAfterRender = `${id}-trigger`;
+      selected.clear();
+      selected.add(optionValue);
+      paintSelection();
+      close({ focusButton: true });
+      if (!updatesInPlace) ui.focusAfterRender = button.id;
       onChange(optionValue);
     }
   }
 
   options.forEach((option, index) => {
-    const isSelected = selected.has(option.value);
     const item = createElement("li", {
       className: "select-option",
       id: `${id}-option-${index}`,
-      attrs: { role: "option", tabindex: "-1", "aria-selected": String(isSelected) },
+      attrs: { role: "option", tabindex: "-1",
+        "aria-label": option.count !== undefined ? `${option.label}，${option.count} 篇` : null },
       on: {
         click: () => choose(option.value),
         keydown: (event) => {
@@ -516,12 +580,13 @@ function createSelect({ id, label, value, values, options, multiple = false, onC
             event.stopPropagation();
             close({ focusButton: true });
           }
-          else if (event.key === "Tab") close();
+          else if (event.key === "Tab") close({ focusButton: true });
         },
       },
     }, [
       createElement("span", { text: option.label }),
-      createElement("span", { className: "option-check", text: isSelected ? "✓" : "", attrs: { "aria-hidden": "true" } }),
+      option.count !== undefined ? createElement("span", { className: "option-count", text: option.count }) : null,
+      createElement("span", { className: "option-check", attrs: { "aria-hidden": "true" } }),
     ]);
     optionNodes.push(item);
     menu.append(item);
@@ -532,8 +597,10 @@ function createSelect({ id, label, value, values, options, multiple = false, onC
     else open();
   });
   button.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown") { event.preventDefault(); open(0); }
-    else if (event.key === "ArrowUp") { event.preventDefault(); open(optionNodes.length - 1); }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      open(!selected.size && event.key === "ArrowUp" ? optionNodes.length - 1 : undefined);
+    }
     else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       if (!root.classList.contains("is-open")) open();
@@ -545,6 +612,11 @@ function createSelect({ id, label, value, values, options, multiple = false, onC
   });
   root._closeSelect = close;
   root._openSelect = open;
+  root._positionSelect = () => { if (!positionDropdown(root, menu, alignEnd)) close(); };
+  root.addEventListener("focusout", event => {
+    if (event.relatedTarget && !root.contains(event.relatedTarget)) close();
+  });
+  paintSelection();
   root.append(button, menu);
   return root;
 }
@@ -553,6 +625,7 @@ function createPageSizeSelect({ id, value, onChange }) {
   return createElement("div", { className: "page-size-wrap" }, createSelect({
     id,
     label: "每页篇数",
+    alignEnd: true,
     value: String(value),
     options: PAGE_SIZE_OPTIONS.map((pageSize) => ({
       value: String(pageSize),
@@ -568,12 +641,19 @@ document.addEventListener("pointerdown", (event) => {
   });
 });
 
+function positionOpenSelect() {
+  document.querySelector(".select-control.is-open")?._positionSelect();
+}
+window.addEventListener("scroll", positionOpenSelect, { passive: true });
+window.addEventListener("resize", positionOpenSelect);
+
 function prepareExploreFilterNavigation(event) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   ui.scrollAfterRender = true;
 }
 
 function exploreFilterHref(state, patch) {
+  if (!state) state = readExploreState(new URLSearchParams());
   const next = {
     ...state,
     ...patch,
@@ -597,56 +677,14 @@ function makePills(post, limit = 4, { exploreState = null } = {}) {
     }));
   }
   for (const tag of post.sourceTags.slice(0, Math.max(0, limit - post.topics.slice(0, 2).length))) {
-    const params = new URLSearchParams();
-    params.set("tag", tag);
     row.append(createElement("a", {
       className: "pill is-filter-link is-tag-link",
-      text: `# ${tag}`,
-      href: exploreState ? exploreFilterHref(exploreState, { tag }) : hrefFor("/explore", params),
+      href: exploreFilterHref(exploreState, { tag }),
       attrs: { "aria-label": `筛选标签：${tag}` },
       on: { click: prepareExploreFilterNavigation },
-    }));
+    }, [articleIcon("tag"), tag]));
   }
   return row;
-}
-
-function setSummaryExpanded(summary, button, expanded) {
-  summary.classList.toggle("is-expanded", expanded);
-  button.setAttribute("aria-expanded", String(expanded));
-  button.textContent = expanded ? "收起小结 ↑" : "展开小结 ↓";
-  const postId = summary.dataset.expandableSummary;
-  if (expanded) ui.expandedSummaryIds.add(postId);
-  else ui.expandedSummaryIds.delete(postId);
-}
-
-function updateSummaryDisclosure(summary) {
-  if (!summary.isConnected || !summary.clientWidth) return;
-  const button = summary.parentElement.querySelector(".summary-toggle");
-  const style = getComputedStyle(summary);
-  const collapsedHeight = parseFloat(style.lineHeight) * (Number(style.getPropertyValue("--summary-lines")) || 2);
-  const overflows = summary.scrollHeight > Math.ceil(collapsedHeight) + 1;
-  if (!overflows) {
-    // A wider viewport can make an expanded summary fit without a disclosure.
-    if (document.activeElement === button) summary.focus({ preventScroll: true });
-    setSummaryExpanded(summary, button, false);
-  }
-  button.hidden = !overflows;
-}
-
-function syncSummaryDisclosures() {
-  summaryResizeObserver?.disconnect();
-  const summaries = main.querySelectorAll("[data-expandable-summary]");
-  if (!summaries.length) return;
-  if (!summaryResizeObserver && typeof ResizeObserver !== "undefined") {
-    summaryResizeObserver = new ResizeObserver((entries) => {
-      entries.forEach(({ target }) => updateSummaryDisclosure(target));
-    });
-  }
-  summaries.forEach((summary) => {
-    updateSummaryDisclosure(summary);
-    summaryResizeObserver?.observe(summary);
-  });
-  document.fonts?.ready.then(() => summaries.forEach(updateSummaryDisclosure));
 }
 
 function postReadingHref(post, from = location.hash || "#/") {
@@ -654,94 +692,166 @@ function postReadingHref(post, from = location.hash || "#/") {
   return internal ? SpacesReader.href(post.id, from) : safeHttpsUrl(post.url);
 }
 
-function makePostLink(post, container, { text = post.title, className, label } = {}) {
+function makePostLink(post, container, { text = post.title, className, label, resume = false } = {}) {
   const url = postReadingHref(post);
   const internal = url?.startsWith("#/article/");
   return url ? createElement("a", {
-    text, className, href: url,
+    text, className, href: internal && resume ? url + "&resume=1" : url,
     attrs: { "aria-label": label, ...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" }) },
   }) : createElement("span", { text });
 }
 
-function makeMirrorActions(post, container) {
+function makeMirrorActions(post) {
+  // When only the source is available, the article title already links to it.
+  if (!post.mirror || !/^[1-9]\d*$/.test(post.id)) return null;
   const url = safeHttpsUrl(post.url);
   const original = url ? createElement("a", {
     text: "查看原文 ↗", href: url, attrs: { target: "_blank", rel: "noopener noreferrer" },
   }) : null;
-  if (!post.mirror || !/^[1-9]\d*$/.test(post.id)) {
-    return original ? createElement("div", { className: "mirror-actions" }, original) : null;
+  const status = createElement("span", { className: "file-action-status", attrs: { role: "status" } });
+  function markdownButton(icon, label, perform) {
+    return createElement("button", { className: "file-icon-button", type: "button",
+      attrs: { title: label, "aria-label": label }, on: { click: async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        status.textContent = "";
+        try {
+          const markdown = await SpacesMirror.load(post.id, post.mirror.sha256);
+          await perform(markdown, button);
+        } catch (error) {
+          button.classList.remove("is-copied");
+          status.textContent = error.message;
+        } finally { button.disabled = false; }
+      } },
+    }, articleIcon(icon));
   }
   return createElement("div", { className: "mirror-actions" }, [
     original,
-    createElement("a", { text: "下载 Markdown", href: SpacesMirror.path(post.id), attrs: { download: `spaces-${post.id}.md` } }),
-    createElement("button", { text: "复制 Markdown", type: "button", on: { click: async (event) => {
-      const button = event.currentTarget;
-      button.disabled = true;
+    markdownButton("download", "下载 Markdown", markdown => SpacesMirror.download(post.id, markdown)),
+    markdownButton("copy", "复制 Markdown", async (markdown, button) => {
       try {
-        await SpacesMirror.copy(await SpacesMirror.load(post.id, post.mirror.sha256));
-        button.textContent = "已复制（含署名与许可）";
+        await SpacesMirror.copy(markdown);
       } catch {
-        button.textContent = "复制失败，请打开 Markdown 手动复制";
-      } finally { button.disabled = false; }
-    } } }),
+        throw new Error("请打开文章的 Markdown 源码，手动全选复制。");
+      }
+      SpacesMirror.copied(button, status, "Markdown 已复制");
+    }),
+    createElement("button", { className: "file-icon-button", type: "button",
+      attrs: { title: "分享文章链接", "aria-label": "分享文章链接" },
+      on: { click: event => SpacesMirror.shareArticle(post.id, status, { localPreview: ui.catalog.localPreview }, event.currentTarget) },
+    }, articleIcon("share")), status,
   ]);
+}
+
+function makePostDetails(post, fields, exploreState = null) {
+  return createElement("div", { className: "post-meta post-details" }, [
+    createElement("span", { text: formatDate(post.date) }),
+    post.sourceCategory ? createElement("a", {
+      className: "post-category", text: post.sourceCategory,
+      href: exploreFilterHref(exploreState, { category: post.sourceCategory }),
+      attrs: { "aria-label": `筛选原站分类：${post.sourceCategory}` },
+      on: { click: prepareExploreFilterNavigation },
+    }) : null,
+    ...fields,
+    createElement("div", { className: "post-reading-stats" }, [makePostProgress(post), makeViewCountLabel(post.id)]),
+  ]);
+}
+
+let viewCounts = new Map();
+let viewsFetchedAt = 0;
+let viewsRequest;
+let readsDuringRequest;
+
+function updateViewCountLabel(label) {
+  const count = viewCounts.get(label.dataset.viewCount);
+  label.hidden = !(count > 0);
+  const text = label.hidden ? "" : `阅读量 ${count.toLocaleString("zh-CN")}`;
+  if (label.textContent !== text) {
+    if (label.hidden) label.replaceChildren();
+    else label.replaceChildren(articleIcon("views"), text);
+  }
+}
+
+function makeViewCountLabel(id) {
+  const label = createElement("span", { className: "view-count", dataset: { viewCount: id } });
+  updateViewCountLabel(label);
+  return label;
+}
+
+function syncViewCountLabels() {
+  main.querySelectorAll("[data-view-count]").forEach(updateViewCountLabel);
+}
+
+function recordViewCount(id, count) {
+  if (!Number.isSafeInteger(count) || count < 0) return;
+  readsDuringRequest?.set(id, count);
+  if (viewCounts.get(id) === count) return;
+  viewCounts.set(id, count);
+  syncViewCountLabels();
+  main.firstElementChild?.dispatchEvent(new Event("articleviewchange"));
+}
+
+function viewCountsNeedRefresh() {
+  return !viewsFetchedAt || Date.now() - viewsFetchedAt >= 30000;
+}
+
+function loadViewCounts(endpoint) {
+  if (viewsRequest) return viewsRequest;
+  if (!viewCountsNeedRefresh()) return Promise.resolve();
+  readsDuringRequest = new Map();
+  viewsRequest = fetch(endpoint, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(8000) })
+    .then(async response => {
+      if (!response.ok) throw Error("阅读量读取失败");
+      const { counts } = await response.json();
+      if (!counts || typeof counts !== "object" || Array.isArray(counts)) throw Error("阅读量格式异常");
+      const snapshot = new Map(Object.entries(counts).filter(([, n]) => Number.isSafeInteger(n) && n > 0));
+      // The reader can confirm a new visit while this list response is in flight.
+      for (const [id, count] of readsDuringRequest) snapshot.set(id, Math.max(snapshot.get(id) || 0, count));
+      viewCounts = snapshot;
+      viewsFetchedAt = Date.now();
+      syncViewCountLabels();
+    }).finally(() => {
+      viewsRequest = null;
+      readsDuringRequest = null;
+    });
+  return viewsRequest;
 }
 
 function makePostCard(post, {
   showSummary = true,
   exploreState = null,
+  excerpt = "",
 } = {}) {
   const card = createElement("article", {
     className: `post-card${isPostRead(post.id) ? " is-read" : ""}`,
     dataset: { readingPost: post.id },
   });
-  const content = createElement("div");
-  content.append(createElement("h3", {}, makePostLink(post, card)));
-
-  const meta = createElement("div", { className: "post-meta" }, [
-    createElement("span", { text: formatDate(post.date) }),
-    post.sourceCategory ? createElement("span", { text: post.sourceCategory }) : null,
+  const titleLink = makePostLink(post, card);
+  if (titleLink.tagName === "A") {
+    titleLink.append(createElement("span", { className: "post-title-arrow", text: post.mirror ? "→" : "↗", attrs: { "aria-hidden": "true" } }));
+  }
+  card.append(createElement("h3", {}, titleLink), makePostDetails(post, [
+    makePills(post, 3, { exploreState }),
     post.seriesId ? createElement("a", {
       className: "post-series-link",
-      text: `系列：${post.seriesIndex !== null ? `${post.series} · ${post.seriesIndex}` : post.series} →`,
       href: seriesHref(post.seriesId),
       attrs: { "aria-label": `查看系列：${post.series}` },
-    }) : null,
-  ]);
-  content.append(meta);
-  if (showSummary && post.sourceSummary) {
-    const summary = createElement("p", {
-      className: "post-summary",
-      text: post.sourceSummary,
-    });
-    if (exploreState) {
-      summary.id = `post-summary-${post.id}`;
-      summary.dataset.expandableSummary = String(post.id);
-      summary.tabIndex = -1;
-      const button = createElement("button", {
-        className: "summary-toggle", type: "button",
-        attrs: { hidden: true, "aria-controls": summary.id },
-        on: { click: () => setSummaryExpanded(summary, button, !summary.classList.contains("is-expanded")) },
-      });
-      setSummaryExpanded(summary, button, ui.expandedSummaryIds.has(String(post.id)));
-      content.append(createElement("div", { className: "summary-disclosure" }, [summary, button]));
-    } else content.append(summary);
+    }, [articleIcon("series"), `系列：${post.seriesIndex !== null ? `${post.series} · ${post.seriesIndex}` : post.series} →`]) : null,
+  ], exploreState));
+  if (excerpt) {
+    const { before, match, after, block, term } = excerpt;
+    const query = new URLSearchParams({ match: term });
+    if (block !== null) query.set("block", block);
+    card.append(createElement("a", { className: "post-summary body-excerpt", href: postReadingHref(post) + "&" + query,
+      attrs: { title: "跳到正文命中段落" } }, [
+      createElement("span", { text: "正文" }), before, createElement("mark", { text: match }), after,
+    ]));
   }
-  const mirrorActions = makeMirrorActions(post, card);
-  if (mirrorActions) content.append(mirrorActions);
-  content.append(createElement("div", { className: "post-card-footer" }, [
-    makePills(post, 3, { exploreState }),
-    makePostProgress(post),
-  ]));
-  card.append(content);
-  const destination = postReadingHref(post);
-  if (destination) {
-    const label = destination.startsWith("#/article/") ? "阅读文章" : "查看原文";
-    const arrow = makePostLink(post, card, { className: "post-arrow", text: "", label: `${label}：${post.title}` });
-    arrow.title = label;
-    arrow.append(createElement("span", { text: destination.startsWith("#/article/") ? "→" : "↗", attrs: { "aria-hidden": "true" } }));
-    card.append(arrow);
+  else if (showSummary && post.sourceSummary) {
+    card.append(createElement("p", { className: "post-summary", text: post.sourceSummary }));
   }
+  const actions = makeMirrorActions(post);
+  if (actions) card.append(actions);
   return card;
 }
 
@@ -787,7 +897,7 @@ function readExploreState(params) {
     withTopic: params.get("with") ?? "",
     tag: params.get("tag") ?? "",
     category: params.get("category") ?? "",
-    year: params.get("year") ?? "",
+    year: /^\d{4}(?:-\d{4})?$/.test(params.get("year") || "") ? params.get("year").split("-").sort().join("-") : "",
     series: ["1", "series"].includes(series) ? "series" : (["0", "standalone"].includes(series) ? "standalone" : ""),
     read: ["read", "unread"].includes(read) ? read : "",
     level: params.get("level") ?? "",
@@ -837,22 +947,47 @@ function updateExplore(state, patch, { replace = false, focus } = {}) {
   setHash("/explore", exploreParams(next), { replace });
 }
 
-function searchAndFilter(catalog, state) {
+function bodyExcerpt(body, term) {
+  for (const [block, text] of body.blocks || [[null, body.text]]) {
+    const normalized = normalizeText(text);
+    const index = normalized.indexOf(term);
+    if (index < 0) continue;
+    let start = index, end = index + term.length;
+    if (normalizeText(text.slice(start, end)) !== term) {
+      // Compatibility forms and combining marks can change UTF-16 offsets.
+      let offset = 0;
+      for (const part of new Intl.Segmenter("zh").segment(text)) {
+        const next = offset + part.segment.normalize("NFKC").toLocaleLowerCase("zh-CN").length;
+        if (offset <= index && index < next) start = part.index;
+        if (next >= index + term.length) { end = part.index + part.segment.length; break; }
+        offset = next;
+      }
+    }
+    return { block, term, before: (start > 32 ? "…" : "") + text.slice(Math.max(0, start - 32), start),
+      match: text.slice(start, end), after: text.slice(end, end + 60) + (end + 60 < text.length ? "…" : "") };
+  }
+  return null;
+}
+
+function searchAndFilter(catalog, state, { bodies, counts, excerpts = new Map() } = {}) {
   const tokens = normalizeText(state.q).split(/\s+/).filter(Boolean);
   const normalizedTag = normalizeText(state.tag);
+  const exactTag = catalog.tagsByName.has(normalizedTag);
   const scored = [];
+  const [firstYear, lastYear = firstYear] = state.year.split("-");
 
   for (const post of catalog.posts) {
     if (state.topics.length && !post.topics.some((topic) => state.topics.includes(topic))) continue;
     if (state.withTopic && !post.topics.includes(state.withTopic)) continue;
-    if (normalizedTag && !post.sourceTags.some((tag) => normalizeText(tag).includes(normalizedTag))) continue;
+    if (normalizedTag && !post.sourceTags.some(tag => exactTag
+      ? normalizeText(tag) === normalizedTag : normalizeText(tag).includes(normalizedTag))) continue;
     if (state.category && post.sourceCategory !== state.category) continue;
-    if (state.year && !post.date.startsWith(`${state.year}-`)) continue;
+    if (firstYear && (post.date.slice(0, 4) < firstYear || post.date.slice(0, 4) > lastYear)) continue;
     if (state.series === "series" && !post.seriesId) continue;
     if (state.series === "standalone" && post.seriesId) continue;
     if (state.read === "read" && !isPostRead(post.id)) continue;
     if (state.read === "unread" && isPostRead(post.id)) continue;
-    if (state.level && post.level !== state.level) continue;
+    if (state.level && (post.level || "unrated") !== state.level) continue;
 
     const fields = {
       title: normalizeText(post.title),
@@ -861,6 +996,7 @@ function searchAndFilter(catalog, state) {
       summary: normalizeText(post.sourceSummary),
     };
     let score = 0;
+    let bodyTerm = "";
     let matchesEveryToken = true;
     for (const token of tokens) {
       let tokenScore = 0;
@@ -868,17 +1004,28 @@ function searchAndFilter(catalog, state) {
       if (fields.series.includes(token)) tokenScore += 3;
       if (fields.tags.includes(token)) tokenScore += 2;
       if (fields.summary.includes(token)) tokenScore += 1;
-      if (!tokenScore) {
+      if (!tokenScore && post.mirror && bodies?.get(post.id)?.normalized.includes(token)) {
+        if (!bodyTerm) bodyTerm = token;
+      } else if (!tokenScore) {
         matchesEveryToken = false;
         break;
       }
       score += tokenScore;
     }
-    if (matchesEveryToken) scored.push({ post, score });
+    if (matchesEveryToken) {
+      scored.push({ post, score });
+      if (bodyTerm) {
+        excerpts.set(post.id, bodyTerm);
+      }
+    }
   }
 
   const sort = state.sort;
   scored.sort((left, right) => {
+    if (sort === "views" && counts) {
+      const difference = (counts.get(right.post.id) || 0) - (counts.get(left.post.id) || 0);
+      if (difference) return difference;
+    }
     if (sort === "relevance" && right.score !== left.score) return right.score - left.score;
     if (sort === "oldest") return dateNumber(left.post.date) - dateNumber(right.post.date);
     if (sort === "title") return left.post.title.localeCompare(right.post.title, "zh-CN");
@@ -890,20 +1037,18 @@ function searchAndFilter(catalog, state) {
 function openFilterDrawer() {
   ui.drawerOpen = true;
   document.body.classList.add("drawer-open");
-  drawerBackdrop.hidden = false;
   const panel = document.querySelector("#filters-panel");
   panel?.classList.add("is-open");
   panel?.setAttribute("aria-hidden", "false");
   panel?.removeAttribute("inert");
   if (panel) panel.scrollTop = 0;
   document.querySelector("#mobile-filter-button")?.setAttribute("aria-expanded", "true");
-  requestAnimationFrame(() => panel?.querySelector("button")?.focus());
+  panel?.querySelector("button")?.focus({ preventScroll: true });
 }
 
 function closeFilterDrawer({ restoreFocus = true } = {}) {
   ui.drawerOpen = false;
   document.body.classList.remove("drawer-open");
-  drawerBackdrop.hidden = true;
   const panel = document.querySelector("#filters-panel");
   panel?.classList.remove("is-open");
   panel?.setAttribute("aria-hidden", "true");
@@ -912,13 +1057,13 @@ function closeFilterDrawer({ restoreFocus = true } = {}) {
   if (restoreFocus) document.querySelector("#mobile-filter-button")?.focus();
 }
 
-function makeFilterChip(label, onRemove) {
+function makeFilterChip(label, onRemove, { tag = false } = {}) {
   return createElement("button", {
     className: "filter-chip",
     type: "button",
-    attrs: { "aria-label": `移除筛选：${label}` },
+    attrs: { "aria-label": `移除${tag ? "标签" : ""}筛选：${label}` },
     on: { click: onRemove },
-  }, [createElement("span", { text: label }), createElement("span", { text: "×", attrs: { "aria-hidden": "true" } })]);
+  }, [createElement("span", {}, [tag ? articleIcon("tag") : null, label]), createElement("span", { text: "×", attrs: { "aria-hidden": "true" } })]);
 }
 
 function makePagination({ current, total, href }) {
@@ -969,17 +1114,12 @@ function makePagination({ current, total, href }) {
 
 function renderExplore(catalog, params) {
   const state = readExploreState(params);
-  const results = searchAndFilter(catalog, state);
-  const totalPages = Math.max(1, Math.ceil(results.length / state.pageSize));
-  const currentPage = Math.min(state.page, totalPages);
-  const pageResults = results.slice((currentPage - 1) * state.pageSize, currentPage * state.pageSize);
   const view = createElement("div", { className: "view" });
 
   const heroShell = createElement("div", { className: "page-shell" });
   heroShell.append(createElement("section", { className: "page-hero" }, [
     createElement("p", { className: "eyebrow", text: "Explore the archive" }),
     createElement("h1", { className: "page-title", text: "在知识坐标里，寻找下一篇文章" }),
-    createElement("p", { className: "page-description", text: "输入问题或概念，也可以按主题、系列、标签和时间逐层收窄。" }),
   ]));
   view.append(heroShell);
 
@@ -1009,7 +1149,7 @@ function renderExplore(catalog, params) {
 
   const topicOptions = [...catalog.topics]
     .filter((topic) => topic.count)
-    .map((topic) => ({ value: topic.name, label: `${topic.name} · ${topic.count}` }));
+    .map((topic) => ({ value: topic.name, label: topic.name, count: topic.count }));
   panel.append(createElement("div", { className: "filter-group" }, [
     createElement("span", { className: "filter-label", text: "主题（可多选）", id: "topic-filter-label" }),
     createSelect({
@@ -1022,44 +1162,7 @@ function renderExplore(catalog, params) {
     }),
   ]));
 
-  const tags = unique(catalog.posts.flatMap((post) => post.sourceTags)).sort((a, b) => a.localeCompare(b, "zh-CN"));
-  const tagInput = createElement("input", {
-    className: "text-input",
-    id: "tag-filter",
-    type: "search",
-    value: state.tag,
-    placeholder: "输入或选择标签",
-    attrs: { list: "tag-options", autocomplete: "off" },
-    on: {
-      input: (event) => {
-        if (event.isComposing) return;
-        clearTimeout(ui.inputTimer);
-        const tag = event.currentTarget.value;
-        ui.inputTimer = setTimeout(() => updateExplore(state, { tag }, { replace: true, focus: "tag-filter" }), 300);
-      },
-      compositionstart: () => clearTimeout(ui.inputTimer),
-      compositionend: (event) => {
-        clearTimeout(ui.inputTimer);
-        const tag = event.currentTarget.value;
-        ui.inputTimer = setTimeout(() => updateExplore(state, { tag }, { replace: true, focus: "tag-filter" }), 300);
-      },
-      keydown: (event) => {
-        if (event.key === "Enter" && !event.isComposing) {
-          event.preventDefault();
-          clearTimeout(ui.inputTimer);
-          updateExplore(state, { tag: event.currentTarget.value }, { focus: "tag-filter" });
-        }
-      },
-    },
-  });
-  const datalist = createElement("datalist", { id: "tag-options" });
-  tags.forEach((tag) => datalist.append(createElement("option", { value: tag })));
-  panel.append(createElement("div", { className: "filter-group" }, [
-    createElement("label", { className: "filter-label", text: "标签", attrs: { for: "tag-filter" } }),
-    tagInput,
-    datalist,
-  ]));
-
+  panel.append(makeTagFilter(catalog, state));
   const categories = unique(catalog.posts.map((post) => post.sourceCategory)).sort((a, b) => a.localeCompare(b, "zh-CN"));
   panel.append(createElement("div", { className: "filter-group" }, [
     createElement("span", { className: "filter-label", text: "原站分类" }),
@@ -1072,18 +1175,7 @@ function renderExplore(catalog, params) {
     }),
   ]));
 
-  const years = unique(catalog.posts.map((post) => post.date.slice(0, 4)).filter((year) => /^\d{4}$/.test(year))).sort((a, b) => b.localeCompare(a));
-  panel.append(createElement("div", { className: "filter-group" }, [
-    createElement("span", { className: "filter-label", text: "年份" }),
-    createSelect({
-      id: "year-filter",
-      label: "全部年份",
-      value: state.year,
-      options: [{ value: "", label: "全部年份" }, ...years.map((year) => ({ value: year, label: year }))],
-      onChange: (year) => updateExplore(state, { year }),
-    }),
-  ]));
-
+  panel.append(makeYearRange(catalog, state));
   panel.append(createElement("div", { className: "filter-group" }, [
     createElement("span", { className: "filter-label", text: "系列" }),
     createSelect({
@@ -1114,39 +1206,19 @@ function renderExplore(catalog, params) {
     }),
   ]));
 
-  const more = createElement("div", { className: `more-filters${ui.moreFiltersOpen || state.level ? " is-open" : ""}` });
-  const moreButton = createElement("button", {
-    className: "more-toggle",
-    type: "button",
-    attrs: { "aria-expanded": String(ui.moreFiltersOpen || Boolean(state.level)), "aria-controls": "more-filter-content" },
-    on: {
-      click: (event) => {
-        ui.moreFiltersOpen = !event.currentTarget.closest(".more-filters").classList.contains("is-open");
-        event.currentTarget.closest(".more-filters").classList.toggle("is-open", ui.moreFiltersOpen);
-        event.currentTarget.setAttribute("aria-expanded", String(ui.moreFiltersOpen));
-      },
-    },
-  }, [createElement("span", { text: "更多筛选" }), createElement("span", { text: "+", attrs: { "aria-hidden": "true" } })]);
-  const moreContent = createElement("div", { className: "more-filter-content", id: "more-filter-content" }, [
-    createElement("div", { className: "filter-group" }, [
-      createElement("span", { className: "filter-label", text: "阅读深度" }),
-      createSelect({
-        id: "level-filter",
-        label: "全部难度",
-        value: state.level,
-        options: [
-          { value: "", label: "全部难度" },
-          { value: "beginner", label: "入门" },
-          { value: "intermediate", label: "进阶" },
-          { value: "advanced", label: "深入" },
-        ],
-        onChange: (level) => updateExplore(state, { level }),
-      }),
-    ]),
-  ]);
-  more.append(moreButton, moreContent);
-  panel.append(more);
-
+  panel.append(createElement("div", { className: "filter-group" }, [
+    createElement("label", { className: "filter-label", text: "阅读深度", attrs: {
+      for: "level-filter-trigger", title: "根据标题、原站分类和标签的关键词估计，人工标注优先。"
+    } }),
+    createSelect({
+      id: "level-filter", label: "全部深度", value: state.level,
+      options: [{ value: "", label: "全部深度" },
+        ...Object.entries(LEVEL_LABELS).filter(([value]) => state.level === value || catalog.posts.some(post => post.level === value))
+          .map(([value, label]) => ({ value, label })),
+        { value: "unrated", label: "未标注" }],
+      onChange: level => updateExplore(state, { level }),
+    }),
+  ]));
   panel.append(createElement("button", {
     className: "filter-reset",
     type: "button",
@@ -1156,7 +1228,7 @@ function renderExplore(catalog, params) {
   panel.append(createElement("button", {
     className: "button button-primary filter-apply",
     type: "button",
-    text: `查看 ${results.length} 篇文章`,
+    text: "查看文章",
     on: { click: () => closeFilterDrawer() },
   }));
 
@@ -1164,40 +1236,41 @@ function renderExplore(catalog, params) {
     id: "page-results",
     attrs: { "aria-label": "搜索结果", tabindex: "-1" },
   });
+  const searchSort = q => params.get("sort") || (q.trim() ? "relevance" : "latest");
   const searchInput = createElement("input", {
     className: "search-input",
     id: "explore-search",
     type: "search",
     value: state.q,
-    placeholder: "搜索标题、系列、标签或小结…",
+    placeholder: "搜索标题、标签或正文…",
     attrs: { autocomplete: "off", "aria-label": "搜索文章" },
     on: {
       input: (event) => {
         if (event.isComposing) return;
         clearTimeout(ui.inputTimer);
         const q = event.currentTarget.value;
-        ui.inputTimer = setTimeout(() => updateExplore(state, { q, sort: q ? "relevance" : "latest" }, { replace: true, focus: "explore-search" }), 220);
+        ui.inputTimer = setTimeout(() => updateExplore(state, { q, sort: searchSort(q) }, { replace: true, focus: "explore-search" }), 220);
       },
       compositionstart: () => clearTimeout(ui.inputTimer),
       compositionend: (event) => {
         clearTimeout(ui.inputTimer);
         const q = event.currentTarget.value;
-        ui.inputTimer = setTimeout(() => updateExplore(state, { q, sort: q ? "relevance" : "latest" }, { replace: true, focus: "explore-search" }), 220);
+        ui.inputTimer = setTimeout(() => updateExplore(state, { q, sort: searchSort(q) }, { replace: true, focus: "explore-search" }), 220);
       },
       keydown: (event) => {
         if (event.key === "Enter" && !event.isComposing) {
           event.preventDefault();
           clearTimeout(ui.inputTimer);
           const q = event.currentTarget.value;
-          updateExplore(state, { q, sort: q ? "relevance" : "latest" }, { focus: "explore-search" });
+          updateExplore(state, { q, sort: searchSort(q) }, { focus: "explore-search" });
         }
       },
     },
   });
   resultsColumn.append(createElement("div", { className: "search-wrap" }, [
-    createElement("span", { className: "search-icon", text: "⌕", attrs: { "aria-hidden": "true" } }),
+    searchIcon(),
     searchInput,
-    createElement("span", { className: "search-shortcut", text: "⌘ K", attrs: { "aria-hidden": "true" } }),
+    createElement("kbd", { className: "search-shortcut", text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K", attrs: { "aria-hidden": "true" } }),
   ]));
 
   const sort = createSelect({
@@ -1207,6 +1280,7 @@ function renderExplore(catalog, params) {
     options: [
       { value: "relevance", label: "相关度优先" },
       { value: "latest", label: "最新发布" },
+      { value: "views", label: "阅读量优先" },
       { value: "oldest", label: "最早发布" },
       { value: "title", label: "标题排序" },
     ],
@@ -1231,7 +1305,7 @@ function renderExplore(catalog, params) {
         className: "result-count",
         attrs: { "aria-live": "polite", "aria-atomic": "true" },
       }, [
-        " 找到 ", createElement("strong", { text: results.length.toLocaleString("zh-CN") }), " 篇",
+        " 找到 ", createElement("strong"), " 篇",
       ]),
       createElement("span", {
         className: "reading-progress-summary",
@@ -1249,36 +1323,80 @@ function renderExplore(catalog, params) {
   const chips = createElement("div", { className: "active-filters" });
   state.topics.forEach((topic) => chips.append(makeFilterChip(topic, () => updateExplore(state, { topics: state.topics.filter((item) => item !== topic) }))));
   if (state.withTopic) chips.append(makeFilterChip(`同时属于 ${state.withTopic}`, () => updateExplore(state, { withTopic: "" })));
-  if (state.tag) chips.append(makeFilterChip(`# ${state.tag}`, () => updateExplore(state, { tag: "" })));
+  if (state.tag) chips.append(makeFilterChip(state.tag, () => updateExplore(state, { tag: "" }), { tag: true }));
   if (state.category) chips.append(makeFilterChip(state.category, () => updateExplore(state, { category: "" })));
   if (state.year) chips.append(makeFilterChip(state.year, () => updateExplore(state, { year: "" })));
   if (state.series === "series") chips.append(makeFilterChip("仅系列文章", () => updateExplore(state, { series: "" })));
   if (state.series === "standalone") chips.append(makeFilterChip("仅非系列文章", () => updateExplore(state, { series: "" })));
   if (state.read === "read") chips.append(makeFilterChip("只看已读", () => updateExplore(state, { read: "" })));
   if (state.read === "unread") chips.append(makeFilterChip("只看未读", () => updateExplore(state, { read: "" })));
-  if (state.level) chips.append(makeFilterChip(LEVEL_LABELS[state.level] ?? state.level, () => updateExplore(state, { level: "" })));
+  if (state.level) chips.append(makeFilterChip(LEVEL_LABELS[state.level] ?? "未标注", () => updateExplore(state, { level: "" })));
   if (chips.childElementCount) resultsColumn.append(chips);
 
-  if (pageResults.length) {
+  const listing = createElement("div");
+  const notice = createElement("div", { className: "search-notice", attrs: { role: "status" } });
+  resultsColumn.append(notice, listing);
+  const needsBody = Boolean(state.q.trim() && catalog.bodySearchIndex);
+  const needsCounts = state.sort === "views";
+  const draw = () => {
+    const excerpts = new Map();
+    const results = searchAndFilter(catalog, state, { bodies: needsBody ? bodyIndex : null, counts: viewCounts, excerpts });
+    const totalPages = Math.max(1, Math.ceil(results.length / state.pageSize));
+    const currentPage = Math.min(state.page, totalPages);
+    const pageResults = results.slice((currentPage - 1) * state.pageSize, currentPage * state.pageSize);
+    toolbar.querySelector(".result-count strong").textContent = results.length.toLocaleString("zh-CN");
+    panel.querySelector(".filter-apply").textContent = `查看 ${results.length} 篇文章`;
+    listing.replaceChildren();
+    if (!pageResults.length) {
+      const keepQuery = state.q.trim() && chips.childElementCount > 0;
+      if (listing.getAttribute("aria-busy") !== "true") listing.append(createElement("div", { className: "empty-state" }, [
+        createElement("h2", { text: "没有找到匹配的文章" }),
+        keepQuery ? createElement("a", { className: "button button-ghost", text: "清除筛选，保留搜索词",
+          href: hrefFor("/explore", new URLSearchParams({ q: state.q })) }) :
+          createElement("a", { className: "button button-ghost", text: state.q ? "查看全部文章" : "清除筛选", href: "#/explore" }),
+      ]));
+      return;
+    }
     const list = createElement("div", { className: "post-list" });
-    pageResults.forEach((post) => list.append(makePostCard(post, {
-      exploreState: state,
-    })));
-    resultsColumn.append(list);
-    const pagination = makePagination({
-      current: currentPage,
-      total: totalPages,
-      href: (page) => hrefFor("/explore", exploreParams({ ...state, page })),
-    });
-    if (pagination) resultsColumn.append(pagination);
-  } else {
-    resultsColumn.append(createElement("div", { className: "empty-state" }, [
-      createElement("h2", { text: "这个坐标暂时是空的" }),
-      createElement("p", { text: "试试减少关键词，或清除一两个筛选条件。" }),
-      createElement("a", { className: "button button-ghost", text: "清除筛选", href: "#/explore" }),
-    ]));
+    for (const post of pageResults) list.append(makePostCard(post, {
+      exploreState: state, excerpt: excerpts.has(post.id) ? bodyExcerpt(bodyIndex.get(post.id), excerpts.get(post.id)) : null,
+    }));
+    listing.append(list);
+    if (listing.isConnected) SpacesReader.typesetSummaries(list);
+    const pagination = makePagination({ current: currentPage, total: totalPages,
+      href: page => hrefFor("/explore", exploreParams({ ...state, page })) });
+    if (pagination) listing.append(pagination);
+  };
+  async function loadResults() {
+    const bodyTask = needsBody && !bodyIndex;
+    const countTask = needsCounts && catalog.readCountsEndpoint && viewCountsNeedRefresh();
+    const pending = Boolean(bodyTask || countTask);
+    listing.setAttribute("aria-busy", String(pending));
+    notice.replaceChildren();
+    if (pending) notice.textContent = bodyTask ? "正在搜索正文…" : "正在读取阅读量…";
+    else if (needsCounts && !catalog.readCountsEndpoint) notice.textContent = "本站尚未连接阅读量服务，当前按发表时间排列。";
+    toolbar.querySelector(".result-count").hidden = pending;
+    if (!pending) { draw(); return; }
+    const results = await Promise.allSettled([
+      bodyTask ? loadBodyIndex(catalog.bodySearchIndex) : null,
+      countTask ? loadViewCounts(catalog.readCountsEndpoint) : null,
+    ]);
+    if (!view.isConnected) return;
+    listing.setAttribute("aria-busy", "false");
+    toolbar.querySelector(".result-count").hidden = false;
+    notice.replaceChildren();
+    const errors = [];
+    if (results[0].status === "rejected") errors.push("正文索引暂不可用，仅显示索引信息匹配。");
+    if (results[1].status === "rejected") errors.push(viewsFetchedAt || viewCounts.size ? "阅读量暂未更新，显示上次统计。" : "阅读量暂不可用，当前按发表时间排列。");
+    if (errors.length) notice.append(errors.join(" "), createElement("button", { type: "button", text: "重试", on: { click: loadResults } }));
+    else if (needsCounts && !catalog.readCountsEndpoint) notice.textContent = "本站尚未连接阅读量服务，当前按发表时间排列。";
+    draw();
   }
-
+  if (needsCounts) view.addEventListener("articleviewchange", () => {
+    if (listing.getAttribute("aria-busy") === "true") return;
+    draw();
+  });
+  void loadResults();
   layout.append(panel, resultsColumn);
   view.append(layout, makeFooter());
   return view;
@@ -1304,10 +1422,6 @@ function renderTopicDetail(catalog, name, params) {
   shell.append(createElement("section", { className: "page-hero" }, [
     createElement("p", { className: "eyebrow", text: "Topic coordinate" }),
     createElement("h1", { className: "page-title", text: name }),
-    createElement("p", {
-      className: "page-description",
-      text: `这里汇集与「${name}」相关的文章和连续系列，按最新发表时间排列。`,
-    }),
     createElement("div", { className: "topic-summary" }, [
       createElement("span", {}, [createElement("strong", { text: posts.length }), "篇文章"]),
       createElement("span", {}, [createElement("strong", { text: relatedSeries.length }), "个系列"]),
@@ -1326,7 +1440,7 @@ function renderTopicDetail(catalog, name, params) {
   shell.append(makeTopicConnections(catalog, name));
   if (relatedSeries.length) {
     const section = createElement("section", { className: "content-section compact" });
-    section.append(createSectionHeading("Related series", "相关系列", "沿着章节顺序连续阅读。"));
+    section.append(createSectionHeading("Related series", "相关系列"));
     const grid = createElement("div", { className: "series-grid" });
     relatedSeries.slice(0, 6).forEach((series) => grid.append(makeSeriesCard(series)));
     section.append(grid);
@@ -1338,7 +1452,7 @@ function renderTopicDetail(catalog, name, params) {
     id: "page-results",
     attrs: { tabindex: "-1" },
   });
-  const articleHeading = createSectionHeading("Articles", `${name}文章`, `第 ${page} / ${totalPages} 页`);
+  const articleHeading = createSectionHeading("Articles", `${name}文章`, `最新发表优先 · 第 ${page} / ${totalPages} 页`);
   articleHeading.append(createPageSizeSelect({
     id: "topic-page-size",
     value: pageSize,
@@ -1371,10 +1485,6 @@ function renderSeriesIndex(catalog) {
   shell.append(createElement("section", { className: "page-hero" }, [
     createElement("p", { className: "eyebrow", text: "Connected chapters" }),
     createElement("h1", { className: "page-title", text: "系列书架" }),
-    createElement("p", {
-      className: "page-description",
-      text: "一个概念往往无法在单篇文章里讲完。按章节顺序进入这些长线主题，保留推导与思考的上下文。",
-    }),
     createElement("div", { className: "topic-summary" }, [
       createElement("span", {}, [createElement("strong", { text: catalog.series.length }), "个连续系列"]),
       createElement("span", {}, [
@@ -1384,7 +1494,7 @@ function renderSeriesIndex(catalog) {
     ]),
   ]));
   const content = createElement("section", { className: "content-section compact" });
-  content.append(createSectionHeading("Collected essays", "沿着问题，慢慢读", "按篇数排列，每一部都始于一个值得追问的问题。"));
+  content.append(createSectionHeading("Collected essays", "沿着问题，慢慢读", "按篇数从多到少排列"));
   const grid = createElement("div", { className: "series-grid" });
   [...catalog.series].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-CN"))
     .forEach((series) => grid.append(makeSeriesCard(series)));
@@ -1496,11 +1606,9 @@ function syncAfterRender(parts) {
   if (!isExplore) closeFilterDrawer({ restoreFocus: false });
   else if (ui.drawerOpen && innerWidth <= 760) {
     document.body.classList.add("drawer-open");
-    drawerBackdrop.hidden = false;
     document.querySelector("#filters-panel")?.classList.add("is-open");
   } else {
     document.body.classList.remove("drawer-open");
-    drawerBackdrop.hidden = true;
     document.querySelector("#filters-panel")?.classList.remove("is-open");
   }
 
@@ -1511,15 +1619,15 @@ function syncAfterRender(parts) {
       const target = document.getElementById(id);
       if (!target) return;
       target.focus({ preventScroll: true });
-      if (typeof target.setSelectionRange === "function") {
+      if (target.matches("input[type=search], input[type=text], textarea")) {
         const length = target.value.length;
         target.setSelectionRange(length, length);
       }
     });
   } else if (ui.reopenSelect) {
-    const id = ui.reopenSelect;
+    const { id, index } = ui.reopenSelect;
     ui.reopenSelect = null;
-    requestAnimationFrame(() => document.querySelector(`[data-select-id="${CSS.escape(id)}"]`)?._openSelect());
+    document.querySelector(`[data-select-id="${CSS.escape(id)}"]`)?._openSelect(index);
   }
 }
 
@@ -1567,6 +1675,7 @@ function renderRoute() {
   ui.heroCleanup?.();
   ui.heroCleanup = null;
   const pathChanged = ui.lastPath !== null && ui.lastPath !== path;
+  if (pathChanged) clearTimeout(ui.inputTimer);
   const isReader = parts[0] === "article" && parts.length === 2;
   let view;
   if (!parts.length) view = renderHome(ui.catalog);
@@ -1582,26 +1691,33 @@ function renderRoute() {
   }
   else view = renderNotFound();
 
+  view.classList.toggle("route-arrival", ui.lastPath !== path);
+  const drawerScroll = ui.drawerOpen ? document.querySelector("#filters-panel")?.scrollTop : 0;
   main.replaceChildren(view);
+  if (ui.catalog.readCountsEndpoint && (parts[0] === "explore" || view.querySelector("[data-view-count]"))) {
+    // Ordinary lists render immediately and keep working if statistics are unavailable.
+    void loadViewCounts(ui.catalog.readCountsEndpoint).catch(() => {});
+  }
   if (isSeriesDetail) syncSeriesChapter(params.get("chapter"));
   if (!parts.length) ui.heroCleanup = mountHeroMotion(view);
-  syncSummaryDisclosures();
+  SpacesReader.typesetSummaries(view);
   document.title = routeTitle(parts);
   updateNavigation(parts, params);
   syncAfterRender(parts);
+  if (ui.drawerOpen && drawerScroll) view.querySelector("#filters-panel").scrollTop = drawerScroll;
   ui.lastPath = path;
   ui.lastHash = hash;
   if (isReader) {
     ui.readerCleanup = SpacesReader.mount(view, parts[1], {
       catalog: ui.catalog, from: params.get("from"), section: params.get("section"), equation: params.get("equation"),
+      block: params.get("block"), match: params.get("match"),
+      resume: params.get("resume") === "1", percent: getPostProgress(parts[1]),
+      onOpen: rememberReadingPost,
       onReady(post) {
-        rememberReadingPost(post.id);
-        view.querySelector("#reader-progress").append(makePostProgress(post));
-        view.querySelector("#reading-percent").dataset.readingPost = post.id;
-        if (savedScroll !== undefined && !params.get("section") && !params.get("equation")) scrollTo({ top: savedScroll, behavior: "instant" });
+        view.querySelector("#reader-progress").append(makePostProgress(post, { valueId: "reading-percent" }));
+        if (savedScroll !== undefined && !["section", "equation", "match", "resume"].some(key => params.has(key))) scrollTo({ top: savedScroll, behavior: "instant" });
         scheduleScrollState();
       },
-      getProgress: () => getPostProgress(parts[1]),
       onProgress: percent => recordReadingProgress(parts[1], percent),
     });
   }
@@ -1621,7 +1737,7 @@ function renderRoute() {
       target.focus({ preventScroll: true });
     });
   } else if (pathChanged) {
-    scrollTo({ top: 0, behavior: "auto" });
+    scrollTo({ top: 0, behavior: "instant" });
     main.focus({ preventScroll: true });
   }
   scheduleScrollState();
@@ -1641,9 +1757,7 @@ function applyTheme(preference) {
   document.documentElement.dataset.theme = resolved;
   document.documentElement.dataset.themePreference = preference;
   const labels = { system: "跟随系统", light: "浅色", dark: "深色" };
-  const icons = { system: "◐", light: "☼", dark: "☾" };
   themeLabel.textContent = labels[preference];
-  themeIcon.textContent = icons[preference];
   themeButton.setAttribute("aria-label", `颜色主题：${labels[preference]}。点击切换`);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#11151e" : "#f7f8fa");
 }
@@ -1688,7 +1802,19 @@ backToTop.addEventListener("click", () => {
   setTimeout(() => main.focus({ preventScroll: true }), reduceMotion.matches ? 0 : 360);
 });
 window.addEventListener("hashchange", renderRoute);
+main.addEventListener("click", event => {
+  const link = event.target.closest?.('a[href^="#/article/"]');
+  if (link && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    ui.scrollPositions.delete(link.getAttribute("href"));
+  }
+});
 window.addEventListener("storage", event => {
+  if (event.key === LAST_READ_KEY) {
+    ui.lastReadPostId = event.newValue;
+    const continuation = document.querySelector("#continue-reading");
+    if (continuation && ui.catalog) fillContinueReading(continuation, ui.catalog);
+    return;
+  }
   if (event.key !== READING_PROGRESS_KEY) return;
   mergeReadingProgress(loadReadingProgress());
   const { parts, params } = parseLocation();
@@ -1697,7 +1823,6 @@ window.addEventListener("storage", event => {
 });
 window.addEventListener("scroll", scheduleScrollState, { passive: true });
 window.addEventListener("resize", () => {
-  if (!summaryResizeObserver) main.querySelectorAll("[data-expandable-summary]").forEach(updateSummaryDisclosure);
   const panel = document.querySelector("#filters-panel");
   if (innerWidth > 760) {
     if (ui.drawerOpen) closeFilterDrawer({ restoreFocus: false });
@@ -1718,8 +1843,8 @@ drawerBackdrop.addEventListener("click", () => closeFilterDrawer());
 document.addEventListener("keydown", (event) => {
   if (event.key === "Tab" && ui.drawerOpen) {
     const panel = document.querySelector("#filters-panel");
-    const focusable = panel ? [...panel.querySelectorAll("button:not([disabled]), input:not([disabled]), a[href]")]
-      .filter((element) => element.getClientRects().length) : [];
+    const focusable = panel ? [...panel.querySelectorAll("button:not([disabled]), input:not([disabled]), a[href], summary")]
+      .filter((element) => element.checkVisibility?.({ contentVisibilityAuto: true }) ?? element.getClientRects().length) : [];
     if (focusable.length) {
       const first = focusable[0];
       const last = focusable.at(-1);

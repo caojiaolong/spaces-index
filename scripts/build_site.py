@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -428,6 +429,7 @@ def build_site(
         catalog["mirrors"], catalog["unavailableMirrors"] = export_preview(output_dir, local_articles, allowed_ids)
         catalog["localPreview"] = True
         (output_dir / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+    catalog["bodySearchIndex"] = write_body_search_index(output_dir, catalog["mirrors"])
     with catalog_path.open("w", encoding="utf-8", newline="\n") as handle:
         json.dump(catalog, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
@@ -452,6 +454,34 @@ def build_site(
             raise ValueError("Build cleanup escapes staging directory")
         shutil.rmtree(backup)
     return catalog
+
+
+def write_body_search_index(output: Path, mirrors: dict) -> str:
+    """Index only the reader trees that this generation actually published."""
+    def node_text(node):
+        if isinstance(node, str):
+            return node
+        content = "".join(node_text(child) for child in node.get("children", []))
+        if node["tag"] == "img":
+            return node.get("attrs", {}).get("alt", "")
+        return content + (" " if node["tag"] in {"p", "div", "li", "td", "th", "br", "pre", "h2", "h3", "h4"} else "")
+
+    articles = {}
+    for post_id in sorted(mirrors):
+        article = json.loads((output / "mirror" / post_id / "article.json").read_text(encoding="utf-8"))
+        tree = article["tree"]
+        # The attribution block ends at the first top-level horizontal rule.
+        start = next(i + 1 for i, node in enumerate(tree) if isinstance(node, dict) and node["tag"] == "hr")
+        articles[post_id] = [
+            [index, text] for index, node in enumerate(tree[start:], start)
+            if (text := " ".join(node_text(node).split()))
+        ]
+    payload = {"attribution": "苏剑林 · 科学空间 · CC BY-NC-ND 2.5 CN · 非官方、非商业索引",
+               "source": "https://spaces.ac.cn/archives/{id}", "articles": articles}
+    data = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(), compresslevel=6, mtime=0)
+    filename = f"body-search-{hashlib.sha256(data).hexdigest()[:16]}.json.gz"
+    (output / filename).write_bytes(data)
+    return filename
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

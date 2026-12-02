@@ -21,7 +21,7 @@ function runtime(stored = {}) {
     setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame: () => 0,
     URL, URLSearchParams, AbortController, console,
   });
-  for (const file of ["library.js", "reader.js", "app.js"]) {
+  for (const file of ["library.js", "reader.js", "explore.js", "app.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "web", file), "utf8"), context);
   }
   return (expression) => JSON.parse(vm.runInContext(`JSON.stringify(${expression})`, context) ?? "null");
@@ -35,8 +35,10 @@ test("reading percentage is persistent, monotonic and only complete at 100", () 
   run(`recordReadingProgress('1', 12)`);
   assert.equal(run(`getPostProgress('1')`), 63);
   // A stale tab writing another article must preserve a newer stored maximum.
+  run(`rememberReadingPost('1')`);
   run(`localStorage.setItem(READING_PROGRESS_KEY, JSON.stringify({'1':82, '3':100}))`);
   run(`recordReadingProgress('2', 100)`);
+  assert.equal(run(`localStorage.getItem(LAST_READ_KEY)`), '1');
   assert.deepEqual(run(`[getPostProgress('1'), [...ui.readPostIds].sort()]`), [82,['2','3']]);
   const saved = run(`localStorage.getItem(READING_PROGRESS_KEY)`);
   assert.equal(runtime({ [key]: saved })(`getPostProgress('1')`), 82);
@@ -48,6 +50,20 @@ test("legacy link clicks do not become fabricated 100 percent progress", () => {
   assert.deepEqual(run(`[getPostProgress('1'), isPostRead('1'), currentReadPostCount()]`), [0,false,0]);
   assert.equal(run(`localStorage.getItem('spaces-index-read-posts-v1')`), '["1","2"]');
   assert.deepEqual(runtime({ 'spaces-index-reading-progress-v1': 'invalid' })(`[...ui.readingProgress]`), []);
+});
+
+test("full-text matches require an available mirror, with date breaking read-count ties", () => {
+  const run = runtime();
+  run(`globalThis.catalog = normalizeCatalog({posts: [
+    {id:"1", title:"目标词", date:"2020-01-01"}, {id:"2", date:"2021-01-01"},
+    {id:"3", date:"2022-01-01"}, {id:"4", date:"2023-01-01"}
+  ], mirrors: {"1":{}, "2":{}, "3":{}}})`);
+  run(`globalThis.data = {bodies: new Map(["2","3","4"].map(id => [id,{text:"含有目标词的正文",normalized:"含有目标词的正文"}])),
+    counts: new Map([["1",3],["2",5],["3",5]])}`);
+  const ids = query => run(`searchAndFilter(catalog,readExploreState(new URLSearchParams("${query}")),data).map(p=>p.id)`);
+  assert.deepEqual(ids("q=目标词"), ["1","3","2"]);
+  assert.deepEqual(ids("q=目标词&sort=views"), ["3","2","1"]);
+  assert.deepEqual(ids("q=目标词&year=2020-2021"), ["1","2"]);
 });
 
 test("body progress waits for the last line and accounts for fixed navigation", () => {

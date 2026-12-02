@@ -78,7 +78,10 @@ def main():
             assert original.get_attribute("target") == "_blank"
             assert "noopener" in original.get_attribute("rel")
             assert page.locator("#equation-return").is_hidden()
-            assert page.locator("#reader-actions .reader-file-actions > a, #reader-actions .reader-file-actions > button").all_inner_texts() == ["查看原文 ↗", "下载 Markdown ↓", "复制 Markdown ⧉"]
+            files = page.locator("#reader-actions .reader-file-actions")
+            assert files.get_by_role("link", name="查看原文").is_visible()
+            assert files.get_by_role("button", name="下载 Markdown", exact=True).is_visible()
+            assert files.get_by_role("button", name="复制 Markdown", exact=True).is_visible()
             assert page.locator("#reader-actions").evaluate("n => n.getBoundingClientRect().bottom <= document.querySelector('#article').getBoundingClientRect().top")
             assert page.locator('#article mjx-container[jax="CHTML"]').count() == len(original_formulas)
             assert page.evaluate("[...document.fonts].filter(f => f.status === 'loaded' && f.family.startsWith('MJX')).length") >= 2

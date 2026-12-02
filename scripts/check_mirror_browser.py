@@ -16,6 +16,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+try:
+    from .check_local_preview import assert_markdown_download
+except ImportError:
+    from check_local_preview import assert_markdown_download
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -50,7 +55,7 @@ def main():
             page.on("pageerror", lambda error: errors.append(str(error)))
             for post_id, count in (("9119", 142), ("11882", 101)):
                 page.goto(f"{origin}/reader.html?id={post_id}")
-                page.locator("#reader-status").wait_for()
+                page.locator("#reader-status").wait_for(state="attached")
                 page.wait_for_function("document.querySelector('#reader-status').textContent.includes('公式已排版')", timeout=30000)
                 assert page.locator("mjx-container").count() == count
                 assert page.locator('mjx-merror, [data-mml-node="merror"]').count() == 0
@@ -73,7 +78,7 @@ def main():
                 assert page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n") == expected
                 with page.expect_download() as download:
                     page.locator("#download-markdown").click()
-                assert Path(download.value.path()).read_bytes() == expected.encode("utf-8")
+                assert_markdown_download(download.value, post_id, expected)
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.get_by_role("button", name="阅读", exact=True).click()
                 assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
@@ -106,7 +111,7 @@ def main():
             page.unroute("**/mirror/9119/article.json")
             # Permission-denied clipboard has a usable manual selection fallback.
             page.goto(f"{origin}/reader.html?id=9119")
-            page.locator("#reader-status").wait_for()
+            page.locator("#reader-status").wait_for(state="attached")
             page.wait_for_function("document.querySelector('#reader-status').textContent.includes('公式已排版')")
             page.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('denied'); }; }")
             page.locator("#copy-markdown").click()
@@ -114,7 +119,9 @@ def main():
             assert page.locator("#markdown-source").evaluate("n => n.selectionEnd - n.selectionStart === n.value.length")
             page.goto(f"{origin}/index.html#/explore?q=DDPM")
             page.locator('a[href^="#/article/9119?"]').wait_for()
-            assert page.locator('a[download="spaces-9119.md"]').count() == 1
+            with page.expect_download() as listed:
+                page.locator('.post-card[data-reading-post="9119"]').get_by_role("button", name="下载 Markdown").click()
+            assert_markdown_download(listed.value, "9119", (ROOT / "data/articles/9119/article.md").read_text(encoding="utf8"))
             catalog = json.loads((ROOT / "_site/catalog.json").read_text(encoding="utf-8"))
             series = next(post["seriesId"] for post in catalog["posts"] if post["id"] == "9119")
             page.goto(f"{origin}/index.html#/series/{series}")

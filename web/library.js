@@ -213,12 +213,13 @@ function updateSeriesProgress(root, series) {
   const bar = root.querySelector("progress");
   const link = root.querySelector(".continue-link");
   label.textContent = `已读 ${state.read} / ${state.total}`;
+  root.classList.toggle("is-complete", state.total > 0 && state.read === state.total);
   bar.max = Math.max(1, state.total);
   bar.value = state.read;
   bar.setAttribute("aria-label", `${series.name}：已读 ${state.read} 篇，共 ${state.total} 篇`);
   const text = !state.next ? "重温系列 →" : getPostProgress(state.next.id) > 0 ? "继续阅读 →" : state.read ? "继续下一篇 →" : "从第一篇开始 →";
   link.replaceWith(state.next
-    ? makePostLink(state.next, null, { className: "continue-link", text, label: `${text} ${state.next.title}` })
+    ? makePostLink(state.next, null, { className: "continue-link", text, label: `${text} ${state.next.title}`, resume: getPostProgress(state.next.id) > 0 })
     : createElement("a", { className: "continue-link", href: seriesChapterHref(series), text, attrs: { "aria-label": `重温 ${series.name}` } }));
 }
 
@@ -250,16 +251,23 @@ function makeSeriesCard(series) {
 }
 
 function fillContinueReading(root, catalog) {
-  const started = catalog.series.map((series) => ({ series, state: seriesReadingState(catalog, series) }))
+  const last = catalog.posts.find(post => post.id === ui.lastReadPostId && post.mirror);
+  const started = last ? [] : catalog.series.map((series) => ({ series, state: seriesReadingState(catalog, series) }))
     .filter(({ series, state }) => state.next && (state.read > 0 || series.postIds.some(id => getPostProgress(id) > 0)))
     .sort((a, b) => Number(b.series.postIds.includes(ui.lastReadPostId)) - Number(a.series.postIds.includes(ui.lastReadPostId)) || dateNumber(b.series.endDate) - dateNumber(a.series.endDate));
-  root.hidden = !started.length;
-  if (!started.length) { root.replaceChildren(); return; }
-  const { series, state } = started[0];
+  const post = last || started[0]?.state.next;
+  root.hidden = !post;
+  if (!post) { root.replaceChildren(); return; }
+  const state = started[0]?.state;
+  const progress = getPostProgress(post.id);
+  const resume = progress !== 100;
+  const action = resume ? "继续阅读" : "从头再读";
+  const detail = state ? `${state.read} / ${state.total} 篇 · ` : progress ? `已读 ${progress}% · ` : "";
   root.replaceChildren(
     createElement("span", { className: "continue-caption", text: "接着上次的思考" }),
-    makePostLink(state.next),
-    makePostLink(state.next, null, { className: "continue-count", text: `${state.read} / ${state.total} 篇 · 继续阅读 →`, label: `继续阅读：${state.next.title}` }),
+    makePostLink(post, null, { resume }),
+    makePostLink(post, null, { className: "continue-count", text: `${detail}${action} →`, label: `${action}：${post.title}`, resume }),
+    makeViewCountLabel(post.id),
   );
 }
 
@@ -297,7 +305,7 @@ function topicConnections(catalog, name) {
 
 function makeTopicConnections(catalog, initialName, { interactive = false } = {}) {
   const section = createElement("section", { className: "connections-section" });
-  const heading = createSectionHeading("Across disciplines", "思考的交汇处", "共同文章表示被同时归入两个主题；共同标签表示两个主题都使用过该标签。它们不代表知识的先修关系。");
+  const heading = createSectionHeading("Across disciplines", "思考的交汇处", "先按共同文章数，再按共同标签数排序，最多显示三个关联主题。");
   const panel = createElement("div", { className: "connections-panel" });
   function draw(name) {
     const connections = topicConnections(catalog, name).slice(0, 3);
@@ -307,14 +315,14 @@ function makeTopicConnections(catalog, initialName, { interactive = false } = {}
       const row = createElement("article", { className: `connection-row${postCount ? "" : " tags-only"}` }, [
         createElement("a", { className: "connection-title", href: topicHref(topic.name), text: `${topic.name} ↗` }),
         createElement("div", { className: "connection-evidence" }, [
-          postCount ? createElement("a", { href: hrefFor("/explore", params), text: `共同收录 ${postCount} 篇 →` }) : createElement("span", { text: "通过共同标签相连" }),
+          postCount ? createElement("a", { href: hrefFor("/explore", params), text: `共同收录 ${postCount} 篇 →` }) : null,
           createElement("span", { text: `${tags.length} 个共同标签` }),
         ]),
       ]);
       if (tags.length) row.append(createElement("div", { className: "connection-tags" }, tags.slice(0, 3).map((tag) => {
         const query = new URLSearchParams({ tag });
         query.append("topic", name); query.append("topic", topic.name);
-        return createElement("a", { href: hrefFor("/explore", query), text: `# ${tag}`, attrs: { "aria-label": `浏览 ${name} 与 ${topic.name} 中带有标签 ${tag} 的文章` } });
+        return createElement("a", { href: hrefFor("/explore", query), attrs: { "aria-label": `浏览 ${name} 与 ${topic.name} 中带有标签 ${tag} 的文章` } }, [articleIcon("tag"), tag]);
       })));
       links.append(row);
     });
@@ -327,12 +335,7 @@ function makeTopicConnections(catalog, initialName, { interactive = false } = {}
   if (interactive) heading.append(createSelect({
     id: "connection-topic", label: "选择起点主题", value: initialName,
     options: catalog.topics.filter((topic) => topic.count).map((topic) => ({ value: topic.name, label: topic.name })),
-    onChange: (name) => {
-      ui.focusAfterRender = null;
-      const updated = makeTopicConnections(catalog, name, { interactive: true });
-      section.replaceWith(updated);
-      updated.querySelector("button")?.focus({ preventScroll: true });
-    },
+    updatesInPlace: true, onChange: draw,
   }));
   draw(initialName);
   section.append(heading, panel);
@@ -364,13 +367,12 @@ function makeSculpture() {
     createSvgElement("path", { d: "M32 34H50 M41 25V43 M470 318H488 M479 309V327", class: "sculpture-registration" }),
     mesh,
   );
-  svg.drawSurface = seconds => {
+  svg.drawSurface = (seconds, spin = seconds * .075) => {
     const phase = seconds * Math.PI * 2 / 42;
     const breath = Math.sin(phase);
     const stretch = 1 + .12 * Math.sin(phase * .7);
     const tilt = .98 + .18 * Math.sin(phase * .8);
     const roll = .43 + .08 * Math.sin(phase * .6);
-    const spin = seconds * .075;
     const ct = Math.cos(tilt), st = Math.sin(tilt), cr = Math.cos(roll), sr = Math.sin(roll);
     const cs = Math.cos(spin), ss = Math.sin(spin);
     const scale = 108 / Math.max(1, stretch);
@@ -463,12 +465,12 @@ function renderHome(catalog) {
     createElement("span", { text: "数学 · 人工智能 · 自然科学" }),
     createElement("span", { className: "live-caption", text: "持续生长的知识索引" }),
   ]));
-  const search = createElement("input", { id: "home-search", type: "search", placeholder: "搜索标题、系列、标签或小结", attrs: { "aria-label": "搜索文章", autocomplete: "off" } });
+  const search = createElement("input", { id: "home-search", type: "search", placeholder: "搜索标题、标签或正文", attrs: { "aria-label": "搜索文章", autocomplete: "off" } });
   const form = createElement("form", { className: "home-search", attrs: { role: "search" }, on: { submit: (event) => {
     event.preventDefault();
     setHash("/explore", new URLSearchParams(search.value.trim() ? { q: search.value.trim() } : {}));
   } } }, [
-    createElement("span", { text: "⌕", attrs: { "aria-hidden": "true" } }), search,
+    searchIcon(), search,
     createElement("button", { type: "submit", text: "搜索 →", attrs: { "aria-label": "搜索文章" } }),
   ]);
   const copy = createElement("div", { className: "hero-copy-block" }, [
@@ -510,7 +512,7 @@ function renderHome(catalog) {
   shell.append(recent);
 
   const bookshelf = createElement("section", { className: "content-section bookshelf" }, [
-    createSectionHeading("Read in sequence", "把思考，读成一本书", "沿着章节顺序，保留推导的来路。", { label: "全部系列 ↗", href: "#/series" }),
+    createSectionHeading("Read in sequence", "把思考，读成一本书", null, { label: "全部系列 ↗", href: "#/series" }),
   ]);
   const grid = createElement("div", { className: "series-grid" });
   [...catalog.series].sort((a, b) => b.count - a.count).slice(0, 3).forEach((series) => grid.append(makeSeriesCard(series)));
@@ -539,7 +541,7 @@ function makeTopicGroups(catalog) {
     const topics = group.topics.map((name) => map.get(name)).filter((topic) => topic?.count);
     if (!topics.length) return;
     groups.append(createElement("section", { className: "topic-group" }, [
-      createElement("span", { className: "group-number", text: String(index + 1).padStart(2, "0") }),
+      createElement("span", { className: "group-number", text: String(index + 1).padStart(2, "0"), attrs: { "aria-hidden": "true" } }),
       createElement("h3", { className: "topic-group-title", text: group.name }),
       createElement("div", { className: "topic-grid" }, topics.map(makeTopicCard)),
     ]));
@@ -574,7 +576,7 @@ function renderSeriesDetail(catalog, id) {
       createElement("a", { className: "back-link", href: "#/series", text: "← 系列书架" }),
       createElement("p", { className: "eyebrow", text: series.topic || "Collected essays" }),
       createElement("h1", { className: "page-title", text: series.name }),
-      createElement("p", { className: "page-description", text: `${posts.length} 篇文章${series.startDate && series.endDate ? ` · ${series.startDate.slice(0, 4)} — ${series.endDate.slice(0, 4)}` : ""}。沿章节顺序，读懂一个问题的来龙去脉。` }),
+      createElement("p", { className: "page-description", text: `${posts.length} 篇文章${series.startDate && series.endDate ? ` · ${series.startDate.slice(0, 4)} — ${series.endDate.slice(0, 4)}` : ""}` }),
       makeSeriesProgress(series),
     ]),
     makeSeriesCover(series),
@@ -605,14 +607,13 @@ function renderSeriesDetail(catalog, id) {
       createElement("span", { className: "timeline-dot", attrs: { "aria-hidden": "true" } }),
       createElement("div", { className: "timeline-index", text: `${post.seriesIndex !== null ? "CHAPTER" : "ENTRY"} ${chapter}` }),
       createElement("h3", {}, makePostLink(post, item)),
-      createElement("div", { className: "post-meta" }, [createElement("span", { text: formatDate(post.date) }), post.level ? createElement("span", { text: LEVEL_LABELS[post.level] ?? post.level }) : null]),
+      makePostDetails(post, [
+        post.level ? createElement("span", { text: LEVEL_LABELS[post.level] ?? post.level }) : null,
+      ]),
     );
     if (post.sourceSummary) item.append(createElement("p", { className: "post-summary", text: post.sourceSummary }));
-    const mirrorActions = makeMirrorActions(post, item);
-    if (mirrorActions) item.append(mirrorActions);
-    item.append(createElement("div", { className: "timeline-actions" }, [
-      makePostProgress(post),
-    ]));
+    const actions = makeMirrorActions(post);
+    if (actions) item.append(actions);
     timeline.append(item);
   });
   toc.append(nav);

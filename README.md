@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/readme-hero.svg" alt="科学空间文章索引：由曲面线稿与知识主题组成的视觉横幅" width="100%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/readme-hero.svg">
+    <img src="assets/readme-hero-animated.svg" alt="循着问题，发现科学空间。右侧是首页缓缓旋转、舒展的靛蓝色线框曲面。" width="100%">
+  </picture>
 </p>
 
 <h1 align="center">科学空间文章索引</h1>
@@ -15,6 +18,8 @@
   <a href="https://spaces.ac.cn/">访问科学空间</a>
   ·
   <a href="#本地运行">本地运行</a>
+  ·
+  <a href="#最近更新">最近更新</a>
 </p>
 <p align="center"><sub>苏剑林「科学空间」的非官方、非商业知识库 · 主题检索 · 系列阅读 · AI 友好的原文 Markdown</sub></p>
 
@@ -34,7 +39,7 @@
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |
-| 找回一篇文章 | [文章检索](https://caojiaolong.github.io/spaces-index/#/explore)：搜索标题、标签、系列与小结，再按主题、年份、难度或已读状态缩小范围。 |
+| 找回一篇文章 | 搜索标题、标签、系列、小结或正文，点击匹配的正文摘录可直接读到对应段落。[文章检索](https://caojiaolong.github.io/spaces-index/#/explore) |
 | 围绕一个方向读下去 | [主题漫游](https://caojiaolong.github.io/spaces-index/#/topics)：浏览相关主题，发现它们共同收录的文章。 |
 | 从头读完一个系列 | [系列书架](https://caojiaolong.github.io/spaces-index/#/series)：按章节顺序阅读，查看进度，找到下一篇未读文章。 |
 
@@ -2806,11 +2811,20 @@ uv run python scripts/build_site.py
 
 ## 最近更新
 
-> **2026-09-15 · 从找到文章，到读懂与保存**
+**2026-12-02 · 正文检索与断点续读**
+
+- **找推导**　记得正文里的术语也能找回文章。探索页支持多选主题、按年份范围筛选和按阅读量排序，阅读量相同时优先显示新文章。
+- **接着读**　首页显示最近打开的文章。未读完可以回到上次的段落，读完可以从头再读。手机先显示文章标题，再显示目录、进度和字体设置。
+- **保存与分享**　文章页可以一键复制分享链接。下载的 Markdown 保留作者、原文和许可，署名区附有本项目的 GitHub 链接。
+
+<details>
+<summary>2026-09-15 · 从找到文章，到读懂与保存</summary>
 
 - 文章标题直达站内 Markdown 阅读，卡片下方与阅读页顶部提供原文、下载和复制入口。
 - 公式引用支持平滑跳转与逐次返回；复制含公式的文字时保留原始 LaTeX。
 - 一个命令完成增量更新、失败修复、元数据同步、分类和建站；正文持久化于 `data/articles/`。公开构建包含全站通过校验且未下架的正文。
+
+</details>
 
 <details>
 <summary>2026-09-07 · 现代学术画廊与阅读体验升级</summary>
