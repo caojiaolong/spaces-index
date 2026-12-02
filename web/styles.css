@@ -147,31 +147,47 @@ a {
 
 /* Keep the filtered layer separate from the fixed mobile navigation. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --floating-glass: color-mix(in srgb, var(--bg-elevated) 63%, transparent);
+    --floating-blur: blur(16px) saturate(1.15);
+  }
   html .site-header { background: transparent; isolation: isolate; }
   .site-header::before {
     content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    background: color-mix(in srgb, var(--bg-elevated) 69%, transparent);
-    backdrop-filter: blur(16px) saturate(1.15);
-    -webkit-backdrop-filter: blur(16px) saturate(1.15);
+    background: var(--floating-glass);
+    -webkit-backdrop-filter: var(--floating-blur);
+    backdrop-filter: var(--floating-blur);
   }
   @media (max-width: 760px) {
     .site-header .main-nav {
-      background: color-mix(in srgb, var(--bg-elevated) 72%, transparent);
-      backdrop-filter: blur(16px) saturate(1.15);
-      -webkit-backdrop-filter: blur(16px) saturate(1.15);
+      background: transparent;
+    }
+    /* Clip only the glass so the nav shadow and keyboard focus can extend outside. */
+    .main-nav::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
+      clip-path: inset(0 round var(--radius-xl));
+      background: var(--floating-glass);
+      -webkit-backdrop-filter: var(--floating-blur);
+      backdrop-filter: var(--floating-blur);
     }
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root { --floating-glass: var(--bg-elevated); --floating-blur: none; }
   html .site-header, .site-header .main-nav { background: var(--bg-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .site-header::before { display: none; }
+  .site-header::before, .main-nav::before { display: none; }
 }
 
 /* Each corner uses the same cubic, scaled to the component radius. */
 :where(.button, .icon-button, .select-trigger, .select-menu, .search-input, .tag-entry, .tag-suggestion,
        .filter-chip, .page-button, .topic-group, .connections-panel, .library-note, .latest-series, .home-search,
        .reading-size button, .reader-file-actions > :is(button, a), .reader-gpt-menu, .ai-provider-option,
-       .gpt-handoff, .image-viewer, .selection-actions, .equation-preview, .series-pagination a, .toast, .main-nav) {
+       .gpt-handoff, .image-viewer, .selection-actions, .equation-preview, .series-pagination a, .toast) {
   --r: var(--radius-md);
   --c: calc(var(--r) * .35);
   corner-shape: superellipse(1.25);
@@ -182,7 +198,7 @@ a {
     vline to var(--r), curve to var(--r) 0 with 0 var(--c) / var(--c) 0, close);
 }
 :where(.topic-group, .connections-panel, .library-note, .latest-series, .home-search,
-       .gpt-handoff, .image-viewer, .equation-preview, .toast, .main-nav) { --r: var(--radius-xl); }
+       .gpt-handoff, .image-viewer, .equation-preview, .toast) { --r: var(--radius-xl); }
 
 .brand {
   display: inline-flex;
@@ -1162,7 +1178,7 @@ body.drawer-open .drawer-backdrop {
   place-items: center;
   border-radius: 50%;
   color: var(--text);
-  background: conic-gradient(var(--accent) var(--scroll-progress), var(--line-strong) 0);
+  background: transparent;
   box-shadow: var(--shadow-tight);
   cursor: pointer;
   opacity: 0;
@@ -1174,11 +1190,23 @@ body.drawer-open .drawer-backdrop {
 
 .back-to-top::before {
   position: absolute;
-  inset: 3px;
+  inset: 0;
   border: 1px solid var(--line);
   border-radius: inherit;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--floating-glass, var(--bg-elevated));
+  -webkit-backdrop-filter: var(--floating-blur, none);
+  backdrop-filter: var(--floating-blur, none);
+  clip-path: circle(50%);
+  content: "";
+}
+
+.back-to-top::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(var(--accent) var(--scroll-progress), var(--line-strong) 0);
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2.5px));
+  pointer-events: none;
   content: "";
 }
 

@@ -818,6 +818,17 @@
     if (!(mail ? ["https:", "http:", "mailto:"] : ["https:", "http:"]).includes(url.protocol) || url.username || url.password) throw new Error("正文链接格式不受支持");
     return url.href;
   }
+  function localSourceHref(url) {
+    if (!["spaces.ac.cn", "kexue.fm"].includes(url.hostname) || url.hash) return null;
+    const linkedId = url.pathname.match(/^\/archives\/([1-9]\d*)\/?$/)?.[1];
+    if (linkedId && mirrorFor(linkedId)) return href(linkedId, from);
+
+    const match = url.pathname.match(/^\/(search|tag)\/([^/]+)\/?$/);
+    if (!match || url.search) return null;
+    const term = safeDecode(match[2]);
+    if (match[1] === "tag" && !catalog.tagsByName.has(normalizeText(term))) return null;
+    return hrefFor("/explore", new URLSearchParams({ [match[1] === "tag" ? "tag" : "q"]: term }));
+  }
   const tags = new Set("p div span h1 h2 h3 h4 h5 h6 blockquote strong b em i u del s a img hr br pre code sup sub font center table thead tbody tfoot tr th td caption ul ol li dl dt dd video audio source type".split(" "));
   function render(node, images) {
     if (typeof node === "string") return document.createTextNode(node);
@@ -860,11 +871,12 @@
     }
     const element = document.createElement(node.tag);
     if (node.tag === "a" && attrs.href) {
-      element.href = safeUrl(attrs.href, true); element.target = "_blank"; element.rel = "noopener noreferrer";
-      const original = new URL(element.href);
-      const linkedId = original.pathname.match(/^\/archives\/([1-9]\d*)\/?$/)?.[1];
-      if (["spaces.ac.cn", "kexue.fm"].includes(original.hostname) && linkedId && mirrorFor(linkedId) && !original.hash) {
-        element.href = href(linkedId, from); element.removeAttribute("target");
+      const original = new URL(safeUrl(attrs.href, true));
+      const local = localSourceHref(original);
+      element.href = local || original.href;
+      if (!local) {
+        element.target = "_blank";
+        element.rel = "noopener noreferrer";
       }
     }
     for (const key of ["title", "colspan", "rowspan", "start", "value", "color"]) {

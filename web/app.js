@@ -662,9 +662,14 @@ function exploreFilterHref(state, patch) {
   return hrefFor("/explore", exploreParams(next));
 }
 
-function makePills(post, limit = 4, { exploreState = null } = {}) {
+function matchingSourceTag(tags, key, exact) {
+  return tags.find(tag => exact ? normalizeText(tag) === key : normalizeText(tag).includes(key));
+}
+
+function makePills(post, exploreState = null) {
   const row = createElement("div", { className: "pill-row" });
-  for (const topic of post.topics.slice(0, 2)) {
+  const topics = post.topics.slice(0, 2);
+  for (const topic of topics) {
     const href = exploreState
       ? exploreFilterHref(exploreState, { topics: [topic] })
       : topicHref(topic);
@@ -676,7 +681,10 @@ function makePills(post, limit = 4, { exploreState = null } = {}) {
       on: exploreState ? { click: prepareExploreFilterNavigation } : null,
     }));
   }
-  for (const tag of post.sourceTags.slice(0, Math.max(0, limit - post.topics.slice(0, 2).length))) {
+  const key = normalizeText(exploreState?.tag || "");
+  const match = key && matchingSourceTag(post.sourceTags, key, ui.catalog.tagsByName.has(key));
+  const tags = match ? [match, ...post.sourceTags.filter(tag => tag !== match)] : post.sourceTags;
+  for (const tag of tags) {
     row.append(createElement("a", {
       className: "pill is-filter-link is-tag-link",
       href: exploreFilterHref(exploreState, { tag }),
@@ -831,7 +839,7 @@ function makePostCard(post, {
     titleLink.append(createElement("span", { className: "post-title-arrow", text: post.mirror ? "→" : "↗", attrs: { "aria-hidden": "true" } }));
   }
   card.append(createElement("h3", {}, titleLink), makePostDetails(post, [
-    makePills(post, 3, { exploreState }),
+    makePills(post, exploreState),
     post.seriesId ? createElement("a", {
       className: "post-series-link",
       href: seriesHref(post.seriesId),
@@ -979,8 +987,7 @@ function searchAndFilter(catalog, state, { bodies, counts, excerpts = new Map() 
   for (const post of catalog.posts) {
     if (state.topics.length && !post.topics.some((topic) => state.topics.includes(topic))) continue;
     if (state.withTopic && !post.topics.includes(state.withTopic)) continue;
-    if (normalizedTag && !post.sourceTags.some(tag => exactTag
-      ? normalizeText(tag) === normalizedTag : normalizeText(tag).includes(normalizedTag))) continue;
+    if (normalizedTag && !matchingSourceTag(post.sourceTags, normalizedTag, exactTag)) continue;
     if (state.category && post.sourceCategory !== state.category) continue;
     if (firstYear && (post.date.slice(0, 4) < firstYear || post.date.slice(0, 4) > lastYear)) continue;
     if (state.series === "series" && !post.seriesId) continue;

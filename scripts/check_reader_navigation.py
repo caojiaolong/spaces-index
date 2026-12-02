@@ -7,6 +7,7 @@ import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlencode
 
 from playwright.sync_api import sync_playwright
 
@@ -175,6 +176,22 @@ def main():
             chapter.click()
             page.wait_for_function("document.querySelector('#reader-number')?.textContent.endsWith('09119') && document.querySelector('#reader-status').textContent.includes('已排版')")
             assert page.locator("#reader-back").get_attribute("href") == "#/series/" + series
+            for label, key, value in (("中文分词", "q", "中文分词系列"), ("最小熵", "tag", "最小熵")):
+                page.goto(origin + "/#/article/9752")
+                link = page.locator("#article").get_by_role("link", name=label, exact=True).first
+                target = "#/explore?" + urlencode({key: value})
+                assert link.get_attribute("href") == target and link.get_attribute("target") is None
+                link.click()
+                page.wait_for_url(origin + "/" + target)
+                assert page.locator("#explore-search" if key == "q" else "#tag-filter").input_value() == value
+                page.locator(".post-card").first.wait_for()
+
+            page.goto(origin + "/#/explore?" + urlencode({"tag": "优化", "sort": "oldest"}))
+            cards = page.locator(".post-card")
+            cards.first.wait_for()
+            assert "Project Euler 454" in cards.first.locator("h3").inner_text()
+            assert cards.first.locator(".is-tag-link").all_text_contents() == ["优化", "素数", "数论", "python"]
+            assert all(card.get_by_role("link", name="筛选标签：优化", exact=True).is_visible() for card in cards.all())
             assert not errors, errors
             browser.close()
     finally:
