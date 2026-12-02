@@ -228,7 +228,7 @@ def main():
             assert page.locator("#equation-return").is_hidden()
 
             # Reference URLs also work when opened separately or reloaded.
-            page.goto(origin + "/" + deep_link)
+            page.goto(origin + deep_link)
             ready("11885")
             target_in_view(target_id)
             assert page.locator("#equation-return").is_hidden()
@@ -236,11 +236,11 @@ def main():
             ready("11882")
             assert page.locator("#equation-return").is_hidden()
             second_reference = page.locator("#article a[data-equation]").first
-            assert "#/article/11882?" in second_reference.get_attribute("href")
+            assert "/article/11882/?" in second_reference.get_attribute("href")
             second_target = second_reference.get_attribute("data-equation")
             second_reference.click()
             target_in_view(second_target)
-            assert page.locator('script[src="./vendor/mathjax/tex-chtml-nofont.js"]').count() == 1
+            assert page.locator('script[src$="/vendor/mathjax/tex-chtml-nofont.js"]').count() == 1
 
             # Native copying works on a touch-sized layout without writeText permission.
             page.set_viewport_size({"width": 390, "height": 844})

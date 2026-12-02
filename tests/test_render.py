@@ -73,7 +73,7 @@ def test_readme_contains_topic_links_and_stats():
     assert "- [大模型与Transformer（2 篇）](#topic-transformer)" in readme
     assert (
         "  - [Transformer升级之路（2 篇）]"
-        "(https://caojiaolong.github.io/spaces-index/#/series/series-"
+        "(https://caojiaolong.github.io/spaces-index/series/series-"
         in readme
     )
     assert "<details>" in readme
@@ -84,7 +84,7 @@ def test_readme_contains_topic_links_and_stats():
     assert (
         "- 2024-05-29 - [Transformer升级之路：18、RoPE的底数选择原则]"
         "(https://spaces.ac.cn/archives/1) - [查看系列]"
-        "(https://caojiaolong.github.io/spaces-index/#/series/series-"
+        "(https://caojiaolong.github.io/spaces-index/series/series-"
         in readme
     )
     assert "## 详细元数据" in readme

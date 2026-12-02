@@ -53,7 +53,7 @@
       "centernot", "color", "colortbl", "empheq", "enclose", "extpfeil", "gensymb", "html", "mathtools", "mhchem",
       "newcommand", "noerrors", "upgreek", "unicode", "verb", "configmacros", "tagformat", "textcomp", "textmacros"];
     window.MathJax = {
-      loader: { paths: { fonts: new URL("./vendor/mathjax/extensions", document.baseURI).href },
+      loader: { paths: { fonts: new URL("./vendor/mathjax/extensions", siteBase).href },
         load: [...packages.filter(name => !["base", "ams", "newcommand", "configmacros", "textmacros"].includes(name))
           .map(name => `[tex]/${name}`), "a11y/assistive-mml"] },
       tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], tags: "ams", processEnvironments: true,
@@ -62,7 +62,7 @@
         packages,
         textmacros: { packages: { "[+]": ["spaces-text-underscore"] } },
         macros: { require: ["", 1] }, maxBuffer: 20000 },
-      output: { font: "mathjax-tex", fontPath: new URL("./vendor/mathjax/tex-font", document.baseURI).href,
+      output: { font: "mathjax-tex", fontPath: new URL("./vendor/mathjax/tex-font", siteBase).href,
         displayAlign: "center", displayOverflow: "overflow", linebreaks: { inline: false } },
       chtml: { matchFontHeight: false },
       options: { enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false,
@@ -103,7 +103,7 @@
 
     mathReady = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "./vendor/mathjax/tex-chtml-nofont.js";
+      script.src = siteAsset("./vendor/mathjax/tex-chtml-nofont.js");
       script.onload = () => MathJax.startup.promise.then(resolve, reject);
       script.onerror = () => { mathReady = null; script.remove(); reject(new Error("公式组件加载失败")); };
       document.head.append(script);
@@ -111,7 +111,14 @@
     return mathReady;
   }
   function returnRoute(value) {
-    return value === "#/" || (typeof value === "string" && /^#\/(?:explore|topics|series)(?:[/?]|$)/.test(value)) ? value : "#/explore";
+    const route = typeof value === "string" ? value.replace(/^#/, "") : "";
+    const [path, query] = route.split("?", 2);
+    if (path === "/") return "/";
+    if (!/^\/(?:explore|topics|series)(?:\/[^/\\#?]+)?\/?$/.test(path) ||
+        path.split("/").some(part => [".", ".."].includes(safeDecode(part)))) return "/explore/";
+    const topic = /^\/topics\/([^/]+)\/?$/.exec(path);
+    const target = topic ? topicPath(safeDecode(topic[1])) : path;
+    return target.replace(/\/?$/, "/") + (query ? "?" + query : "");
   }
   function summaryMathTarget(node) {
     const source = node.textContent;
@@ -164,7 +171,7 @@
     });
   }
   function href(id, from) {
-    return `#/article/${id}?from=${encodeURIComponent(returnRoute(from))}`;
+    return hrefFor(`/article/${id}`, new URLSearchParams({ from: returnRoute(from) }));
   }
   function readingPercent({ top, bottom, scroll, viewport, insetTop = 0, insetBottom = 0 }) {
     if (![top, bottom, scroll, viewport, insetTop, insetBottom].every(Number.isFinite) || bottom <= top) return 0;
@@ -642,7 +649,7 @@
     providerList.replaceChildren();
     function providerIcon(item) {
       const icon = document.createElement("span"); icon.className = "ai-provider-icon";
-      icon.setAttribute("aria-hidden", "true"); icon.style.setProperty("--ai-icon", `url("${item.icon}")`);
+      icon.setAttribute("aria-hidden", "true"); icon.style.setProperty("--ai-icon", `url("${siteAsset(item.icon)}")`);
       return icon;
     }
     function labelWithIcon(node, text, item) {
@@ -826,8 +833,8 @@
     const match = url.pathname.match(/^\/(search|tag)\/([^/]+)\/?$/);
     if (!match || url.search) return null;
     const term = safeDecode(match[2]);
-    if (match[1] === "tag" && !catalog.tagsByName.has(normalizeText(term))) return null;
-    return hrefFor("/explore", new URLSearchParams({ [match[1] === "tag" ? "tag" : "q"]: term }));
+    const isKnownTag = match[1] === "tag" && catalog.tagsByName.has(normalizeText(term));
+    return hrefFor("/explore", new URLSearchParams({ [isKnownTag ? "tag" : "q"]: term }));
   }
   const tags = new Set("p div span h1 h2 h3 h4 h5 h6 blockquote strong b em i u del s a img hr br pre code sup sub font center table thead tbody tfoot tr th td caption ul ol li dl dt dd video audio source type".split(" "));
   function render(node, images) {
@@ -857,7 +864,7 @@
       const local = images[attrs.src];
       const approved = typeof local === "string" && local.startsWith(`./mirror/${id}/images/`) && /^\.\/mirror\/[1-9]\d*\/images\/[a-f0-9]{64}\.(jpg|png|gif|webp|svg|avif|bmp|ico)$/.test(local);
       const image = document.createElement("img");
-      image.src = approved ? local : original;
+      image.src = approved ? siteAsset(local) : original;
       image.dataset.originalSrc = original;
       if (approved) image.addEventListener("error", () => { image.src = original; }, { once: true, signal });
       image.alt = attrs.alt || ""; image.loading = "lazy";
@@ -926,7 +933,7 @@
     const mirror = post?.mirror;
     if (!mirror) throw new Error("这篇文章的 Markdown 尚未开放或已下架，请从索引访问原文。");
     options.onOpen?.(id);
-    const response = await fetch(SpacesMirror.path(id, "json"), { cache: "no-store", signal });
+    const response = await fetch(siteAsset(SpacesMirror.path(id, "json")), { cache: "no-store", signal });
     if (!response.ok) throw new Error("Markdown 暂不可用，请阅读原文。");
     const article = await response.json();
     const markdown = await SpacesMirror.verify(article.markdown, mirror.sha256);
@@ -939,11 +946,11 @@
     $("#reader-date").textContent = article.metadata.date;
     $("#reader-date").dateTime = article.metadata.date;
     $("#reader-number").textContent = `ARTICLE / ${id.padStart(5, "0")}`;
-    if (topic) { $("#reader-topic").textContent = topic; $("#reader-topic").href = `#/topics/${encodeURIComponent(topic)}`; }
+    if (topic) { $("#reader-topic").textContent = topic; $("#reader-topic").href = topicHref(topic); }
     if (post?.seriesId) {
       $("#reader-series").hidden = false;
       $("#reader-series").replaceChildren(articleIcon("series"), `${post.series} ${post.seriesIndex != null ? `· 第 ${post.seriesIndex} 篇` : ""} ↗`);
-      $("#reader-series").href = `#/series/${post.seriesId}`;
+      $("#reader-series").href = seriesHref(post.seriesId);
       const series = catalog.series.find(item => item.id === post.seriesId);
       const position = series?.postIds.indexOf(id) ?? -1;
       for (const [offset, label] of [[-1, "← 上一篇"], [1, "下一篇 →"]]) {
@@ -1198,8 +1205,8 @@
   }
   }
   const back = $("#reader-back");
-  back.href = from;
-  back.textContent = from === "#/" ? "返回首页" : from.startsWith("#/series") ? "返回系列目录" : from.startsWith("#/topics") ? "返回主题列表" : "返回文章列表";
+  back.href = siteRoute(from);
+  back.textContent = from === "/" ? "返回首页" : from.startsWith("/series") ? "返回系列目录" : from.startsWith("/topics") ? "返回主题列表" : "返回文章列表";
   void load();
   return () => {
     flushReadingProgress();

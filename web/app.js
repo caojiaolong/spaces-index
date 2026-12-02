@@ -38,7 +38,7 @@ const ui = {
   lastReadPostId: null,
   readerCleanup: null,
   heroCleanup: null,
-  lastHash: null,
+  lastRoute: null,
   scrollPositions: new Map(),
 };
 
@@ -299,31 +299,30 @@ function normalizeCatalog(raw) {
 }
 
 function parseLocation() {
-  const rawHash = location.hash.startsWith("#") ? location.hash.slice(1) : location.hash;
-  const [rawPath = "/", query = ""] = rawHash.split("?", 2);
-  const path = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
+  const path = currentRoute().split("?")[0];
   return {
     path,
     parts: path.split("/").filter(Boolean).map(safeDecode),
-    params: new URLSearchParams(query),
+    params: new URLSearchParams(location.search),
   };
 }
 
-function hrefFor(path, params) {
-  const query = params?.toString();
-  return `#${path}${query ? `?${query}` : ""}`;
+function navigate(path, params, { replace = false } = {}) {
+  const target = hrefFor(path, params);
+  if (replace) history.replaceState(null, "", target);
+  else if (target !== location.pathname + location.search) history.pushState(null, "", target);
+  renderRoute();
 }
 
-function setHash(path, params, { replace = false } = {}) {
-  const hash = hrefFor(path, params);
-  if (replace) {
-    history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
-    renderRoute();
-  } else if (location.hash === hash) {
-    renderRoute();
-  } else {
-    location.hash = hash;
-  }
+function migrateLegacyRoute() {
+  if (!location.hash.startsWith("#/")) return;
+  let [path, query] = location.hash.slice(1).split("?", 2);
+  if (path.includes("\\") || path.split("/").some(part => [".", ".."].includes(safeDecode(part)))) path = "/";
+  const topic = /^\/topics\/([^/]+)\/?$/.exec(path);
+  if (topic) path = topicPath(safeDecode(topic[1]));
+  const params = new URLSearchParams(query);
+  if (params.has("from")) params.set("from", SpacesReader.returnRoute(params.get("from")));
+  history.replaceState(null, "", hrefFor(path, params));
 }
 
 function externalLink(label, url, className = "") {
@@ -337,12 +336,17 @@ function externalLink(label, url, className = "") {
   });
 }
 
+function topicPath(name) {
+  const topic = ui.catalog?.topics.find(item => item.name === name);
+  return `/topics/${encodeURIComponent(topic?.slug || name)}`;
+}
+
 function topicHref(name) {
-  return `#/topics/${encodeURIComponent(name)}`;
+  return siteRoute(topicPath(name));
 }
 
 function seriesHref(id) {
-  return `#/series/${encodeURIComponent(id)}`;
+  return siteRoute(`/series/${encodeURIComponent(id)}`);
 }
 
 function loadReadingProgress() {
@@ -695,14 +699,14 @@ function makePills(post, exploreState = null) {
   return row;
 }
 
-function postReadingHref(post, from = location.hash || "#/") {
+function postReadingHref(post, from = currentRoute()) {
   const internal = post.mirror && /^[1-9]\d*$/.test(post.id);
   return internal ? SpacesReader.href(post.id, from) : safeHttpsUrl(post.url);
 }
 
 function makePostLink(post, container, { text = post.title, className, label, resume = false } = {}) {
   const url = postReadingHref(post);
-  const internal = url?.startsWith("#/article/");
+  const internal = url?.startsWith(siteRoute("/article"));
   return url ? createElement("a", {
     text, className, href: internal && resume ? url + "&resume=1" : url,
     attrs: { "aria-label": label, ...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" }) },
@@ -873,7 +877,7 @@ function makeFooter() {
     createElement("div", { className: "site-footer-links" }, [
       externalLink("原站", "https://spaces.ac.cn/"),
       externalLink("GitHub", "https://github.com/caojiaolong/spaces-index"),
-      createElement("a", { text: "关于", href: "#/about" }),
+      createElement("a", { text: "关于", href: siteRoute("/about") }),
     ]),
   ]);
   shell.append(footer);
@@ -952,7 +956,7 @@ function updateExplore(state, patch, { replace = false, focus } = {}) {
   const next = { ...state, ...patch };
   if (!("page" in patch)) next.page = 1;
   if (focus !== undefined) ui.focusAfterRender = focus;
-  setHash("/explore", exploreParams(next), { replace });
+  navigate("/explore", exploreParams(next), { replace });
 }
 
 function bodyExcerpt(body, term) {
@@ -1230,7 +1234,7 @@ function renderExplore(catalog, params) {
     className: "filter-reset",
     type: "button",
     text: "清除全部条件",
-    on: { click: () => setHash("/explore", new URLSearchParams()) },
+    on: { click: () => navigate("/explore", new URLSearchParams()) },
   }));
   panel.append(createElement("button", {
     className: "button button-primary filter-apply",
@@ -1360,7 +1364,7 @@ function renderExplore(catalog, params) {
         createElement("h2", { text: "没有找到匹配的文章" }),
         keepQuery ? createElement("a", { className: "button button-ghost", text: "清除筛选，保留搜索词",
           href: hrefFor("/explore", new URLSearchParams({ q: state.q })) }) :
-          createElement("a", { className: "button button-ghost", text: state.q ? "查看全部文章" : "清除筛选", href: "#/explore" }),
+          createElement("a", { className: "button button-ghost", text: state.q ? "查看全部文章" : "清除筛选", href: siteRoute("/explore") }),
       ]));
       return;
     }
@@ -1414,7 +1418,7 @@ function renderTopicDetail(catalog, name, params) {
   const posts = [...catalog.posts]
     .filter((post) => post.topics.includes(name))
     .sort((a, b) => dateNumber(b.date) - dateNumber(a.date));
-  if (!topic && !posts.length) return renderNotFound("没有找到这个主题", "它可能已被合并，或链接中的名称发生了变化。", "#/topics");
+  if (!topic && !posts.length) return renderNotFound("没有找到这个主题", "它可能已被合并，或链接中的名称发生了变化。", siteRoute("/topics"));
 
   const rawPage = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
   const pageSize = readPageSize(params);
@@ -1440,7 +1444,7 @@ function renderTopicDetail(catalog, name, params) {
         text: "在探索页继续筛选 →",
         href: hrefFor("/explore", (() => { const query = new URLSearchParams(); query.append("topic", name); return query; })()),
       }),
-      createElement("a", { className: "button button-ghost", text: "返回主题地图", href: "#/topics" }),
+      createElement("a", { className: "button button-ghost", text: "返回主题地图", href: siteRoute("/topics") }),
     ]),
   ]));
 
@@ -1463,8 +1467,8 @@ function renderTopicDetail(catalog, name, params) {
   articleHeading.append(createPageSizeSelect({
     id: "topic-page-size",
     value: pageSize,
-    onChange: (nextPageSize) => setHash(
-      `/topics/${encodeURIComponent(name)}`,
+    onChange: (nextPageSize) => navigate(
+      topicPath(name),
       pageParams(1, nextPageSize),
     ),
   }));
@@ -1476,7 +1480,7 @@ function renderTopicDetail(catalog, name, params) {
     current: page,
     total: totalPages,
     href: (nextPage) => hrefFor(
-      `/topics/${encodeURIComponent(name)}`,
+      topicPath(name),
       pageParams(nextPage, pageSize),
     ),
   });
@@ -1578,7 +1582,7 @@ function renderAbout(catalog) {
   return view;
 }
 
-function renderNotFound(title = "没有找到这个坐标", copy = "检查链接，或回到探索页继续浏览。", href = "#/explore") {
+function renderNotFound(title = "没有找到这个坐标", copy = "检查链接，或回到探索页继续浏览。", href = siteRoute("/explore")) {
   const view = createElement("div", { className: "view" });
   view.append(createElement("section", { className: "error-state" }, [
     createElement("p", { className: "eyebrow", text: "404 / undefined" }),
@@ -1600,7 +1604,7 @@ function routeTitle(parts) {
 }
 
 function updateNavigation(parts, params) {
-  const root = parts[0] === "article" ? SpacesReader.returnRoute(params.get("from")).slice(2).split(/[/?]/)[0] : (parts[0] ?? "home");
+  const root = parts[0] === "article" ? SpacesReader.returnRoute(params.get("from")).slice(1).split(/[/?]/)[0] : (parts[0] ?? "home");
   const current = ["explore", "topics", "series", "about"].includes(root) ? root : "home";
   document.querySelectorAll("[data-nav]").forEach((link) => {
     if (link.dataset.nav === current) link.setAttribute("aria-current", "page");
@@ -1648,10 +1652,10 @@ function syncSeriesChapter(chapterId, { scroll = false, smooth = false } = {}) {
     else link.removeAttribute("aria-current");
   });
   // The view stays mounted, so keep article return links in step with its URL.
-  main.querySelectorAll('a[href^="#/article/"]').forEach((link) => {
+  main.querySelectorAll(`a[href^="${siteRoute("/article")}"]`).forEach((link) => {
     const [path, query = ""] = link.getAttribute("href").split("?", 2);
     const params = new URLSearchParams(query);
-    params.set("from", location.hash);
+    params.set("from", currentRoute());
     link.setAttribute("href", `${path}?${params}`);
   });
   if (scroll && valid) {
@@ -1664,14 +1668,14 @@ function syncSeriesChapter(chapterId, { scroll = false, smooth = false } = {}) {
 function renderRoute() {
   if (!ui.catalog) return;
   const { path, parts, params } = parseLocation();
-  const hash = location.hash || "#/";
-  const hashChanged = ui.lastHash !== hash;
-  if (ui.lastHash) ui.scrollPositions.set(ui.lastHash, scrollY);
-  const savedScroll = hashChanged ? ui.scrollPositions.get(hash) : undefined;
+  const hash = currentRoute();
+  const routeChanged = ui.lastRoute !== hash;
+  if (ui.lastRoute) ui.scrollPositions.set(ui.lastRoute, scrollY);
+  const savedScroll = routeChanged ? ui.scrollPositions.get(hash) : undefined;
   const isSeriesDetail = parts[0] === "series" && parts.length === 2;
   // A chapter is a location inside the existing series, not a new page.
-  if (hashChanged && isSeriesDetail && ui.lastPath === path && main.querySelector(".series-reading-layout")) {
-    ui.lastHash = hash;
+  if (routeChanged && isSeriesDetail && ui.lastPath === path && main.querySelector(".series-reading-layout")) {
+    ui.lastRoute = hash;
     const located = syncSeriesChapter(params.get("chapter"), { scroll: true, smooth: true });
     if (!located && !params.get("chapter")) scrollTo({ top: savedScroll ?? 0, behavior: "instant" });
     scheduleScrollState();
@@ -1688,7 +1692,10 @@ function renderRoute() {
   if (!parts.length) view = renderHome(ui.catalog);
   else if (parts[0] === "explore" && parts.length === 1) view = renderExplore(ui.catalog, params);
   else if (parts[0] === "topics" && parts.length === 1) view = renderTopicIndex(ui.catalog);
-  else if (parts[0] === "topics" && parts.length === 2) view = renderTopicDetail(ui.catalog, parts[1], params);
+  else if (parts[0] === "topics" && parts.length === 2) {
+    const topic = ui.catalog.topics.find(item => item.slug === parts[1]);
+    view = renderTopicDetail(ui.catalog, topic?.name ?? parts[1], params);
+  }
   else if (parts[0] === "series" && parts.length === 1) view = renderSeriesIndex(ui.catalog);
   else if (parts[0] === "series" && parts.length === 2) view = renderSeriesDetail(ui.catalog, parts[1]);
   else if (parts[0] === "about" && parts.length === 1) view = renderAbout(ui.catalog);
@@ -1713,7 +1720,7 @@ function renderRoute() {
   syncAfterRender(parts);
   if (ui.drawerOpen && drawerScroll) view.querySelector("#filters-panel").scrollTop = drawerScroll;
   ui.lastPath = path;
-  ui.lastHash = hash;
+  ui.lastRoute = hash;
   if (isReader) {
     ui.readerCleanup = SpacesReader.mount(view, parts[1], {
       catalog: ui.catalog, from: params.get("from"), section: params.get("section"), equation: params.get("equation"),
@@ -1732,7 +1739,7 @@ function renderRoute() {
     requestAnimationFrame(() => { scrollTo({ top: savedScroll, behavior: "instant" }); scheduleScrollState(); });
   } else if (isSeriesDetail && params.get("chapter")) {
     requestAnimationFrame(() => {
-      if (ui.lastHash === hash) syncSeriesChapter(params.get("chapter"), { scroll: true });
+      if (ui.lastRoute === hash) syncSeriesChapter(params.get("chapter"), { scroll: true });
     });
   } else if (ui.scrollAfterRender) {
     ui.scrollAfterRender = false;
@@ -1808,12 +1815,26 @@ backToTop.addEventListener("click", () => {
   scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });
   setTimeout(() => main.focus({ preventScroll: true }), reduceMotion.matches ? 0 : 360);
 });
-window.addEventListener("hashchange", renderRoute);
-main.addEventListener("click", event => {
-  const link = event.target.closest?.('a[href^="#/article/"]');
-  if (link && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-    ui.scrollPositions.delete(link.getAttribute("href"));
-  }
+window.addEventListener("popstate", () => {
+  migrateLegacyRoute();
+  if (ui.lastRoute !== currentRoute()) renderRoute();
+});
+window.addEventListener("hashchange", () => {
+  if (!location.hash.startsWith("#/")) return;
+  migrateLegacyRoute();
+  renderRoute();
+});
+document.addEventListener("click", event => {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.("a[href]");
+  if (!link || link.target || link.hasAttribute("download")) return;
+  const url = new URL(link.href);
+  if (url.origin !== siteBase.origin || !url.pathname.startsWith(siteBase.pathname) || url.hash) return;
+  const route = "/" + url.pathname.slice(siteBase.pathname.length);
+  if (route !== "/" && !/^\/(?:explore|topics|article|series|about)(?:\/|$)/.test(route)) return;
+  event.preventDefault();
+  if (route.startsWith("/article/")) ui.scrollPositions.delete(route + url.search);
+  navigate(route, url.searchParams);
 });
 window.addEventListener("storage", event => {
   if (event.key === LAST_READ_KEY) {
@@ -1869,7 +1890,7 @@ document.addEventListener("keydown", (event) => {
     if (parseLocation().parts[0] === "explore") document.querySelector("#explore-search")?.focus();
     else {
       ui.focusAfterRender = "explore-search";
-      location.hash = "#/explore";
+      navigate("/explore");
     }
   }
   if (event.key === "Escape" && ui.drawerOpen) closeFilterDrawer();
@@ -1892,6 +1913,13 @@ function renderLocalPreviewHelp() {
 
 async function start() {
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  // Freeze static links before History API navigation changes the document URL.
+  for (const scope of [document, document.querySelector("#reader-template").content]) {
+    for (const link of scope.querySelectorAll('a[href^="."], link[rel="icon"], .brand-mark img')) {
+      const attr = link.tagName === "IMG" ? "src" : "href";
+      link.setAttribute(attr, new URL(link.getAttribute(attr), location.href).pathname);
+    }
+  }
   applyTheme(readStoredTheme());
   void loadGitHubStarCount();
   // Legacy boolean records remain untouched: an original-link click used to
@@ -1903,13 +1931,17 @@ async function start() {
     return;
   }
   try {
-    const response = await fetch("./catalog.json", { cache: "no-cache" });
+    const response = await fetch(siteAsset("./catalog.json"), { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const raw = await response.json();
     ui.catalog = normalizeCatalog(raw);
     const validPostIds = new Set(ui.catalog.posts.map((post) => post.id));
     ui.readPostIds = new Set([...ui.readPostIds].filter((postId) => validPostIds.has(postId)));
-    if (!location.hash) history.replaceState(null, "", `${location.pathname}${location.search}#/`);
+    const legacyId = new URLSearchParams(location.search).get("article");
+    if (currentRoute().split("?")[0] === "/" && /^[1-9]\d*$/.test(legacyId || "")) {
+      history.replaceState(null, "", hrefFor(`/article/${legacyId}`));
+    }
+    migrateLegacyRoute();
     renderRoute();
   } catch (error) {
     console.error("Unable to load catalog", error);

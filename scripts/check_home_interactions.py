@@ -120,17 +120,17 @@ def main():
             page.reload()
             continuation = page.locator(".continue-link").first
             continuation.wait_for()
-            assert continuation.get_attribute("href").startswith(f"#/article/{next_id}?"), continuation.get_attribute("href")
+            assert continuation.get_attribute("href").startswith(f"/article/{next_id}/?"), continuation.get_attribute("href")
             continuation.click()
             ready()
-            assert page.locator("#reader-back").get_attribute("href") == "#/series/" + series["id"]
+            assert page.locator("#reader-back").get_attribute("href") == "/series/" + series["id"] + "/"
             page.goto(origin)
             banner_link = page.locator("#continue-reading a.continue-count")
             banner_link.wait_for()
             assert banner_link.get_attribute("href") == page.locator("#continue-reading a").first.get_attribute("href")
             banner_link.click()
             ready()
-            assert f"#/article/{next_id}?" in page.url
+            assert f"/article/{next_id}/?" in page.url
 
             page.set_viewport_size({"width": 390, "height": 844})
             page.emulate_media(reduced_motion="no-preference")
@@ -171,7 +171,7 @@ def main():
             page.goto(origin)
             moving()
             page.evaluate("window.previousSurface = document.querySelector('.atlas-sculpture')")
-            page.locator('.main-nav a[href="#/topics"]').click()
+            page.locator('.main-nav a[href="/topics/"]').click()
             page.locator(".topic-groups").wait_for()
             old_shape = page.evaluate("previousSurface.querySelector('.sculpture-mesh path').getAttribute('d')")
             page.wait_for_timeout(220)

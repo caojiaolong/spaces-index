@@ -7,10 +7,10 @@ const path = require("node:path");
 // Stub browser startup only. Load the actual shipped scripts and keep fetch
 // unresolved so neither startup nor these pure catalogue tests access a network.
 function runtime(stored = {}) {
-  const element = { addEventListener() {}, setAttribute() {}, dataset: {}, style: { setProperty() {} } };
+  const element = { content: { querySelectorAll: () => [] }, addEventListener() {}, setAttribute() {}, dataset: {}, style: { setProperty() {} } };
   const storage = new Map(Object.entries(stored));
   const context = vm.createContext({
-    document: { querySelector: selector => ["#continue-reading", "#reading-percent[data-reading-post]"].includes(selector) ? null : element,
+    document: { currentScript: {src: "http://localhost/routes.js"}, querySelector: selector => ["#continue-reading", "#reading-percent[data-reading-post]"].includes(selector) ? null : element,
       querySelectorAll: () => [], documentElement: element, addEventListener() {} },
     window: { addEventListener() {} },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -21,7 +21,7 @@ function runtime(stored = {}) {
     setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame: () => 0,
     URL, URLSearchParams, AbortController, console,
   });
-  for (const file of ["library.js", "reader.js", "explore.js", "app.js"]) {
+  for (const file of ["routes.js", "library.js", "reader.js", "explore.js", "app.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "web", file), "utf8"), context);
   }
   return (expression) => JSON.parse(vm.runInContext(`JSON.stringify(${expression})`, context) ?? "null");
@@ -112,7 +112,7 @@ test("continue reading follows series order, including gaps and fully read serie
   assert.equal(run(`seriesReadingState(${catalog}, ${series}, new Set(['2'])).next.id`), "1");
   assert.deepEqual(run(`seriesReadingState(${catalog}, ${series}, new Set(['1', '2']))`), { total: 3, read: 2, next: { id: "3" } });
   assert.deepEqual(run(`seriesReadingState(${catalog}, ${series}, new Set(['1','2','3','stale-id']))`), { total: 3, read: 3, next: null });
-  assert.equal(run(`seriesChapterHref(${series}, {id:'3'} )`), "#/series/series-a?chapter=3");
+  assert.equal(run(`seriesChapterHref(${series}, {id:'3'} )`), "/series/series-a/?chapter=3");
 });
 
 test("series cover identity survives reloads, reordering and metadata updates", () => {

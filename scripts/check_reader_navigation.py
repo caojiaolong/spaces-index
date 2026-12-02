@@ -36,9 +36,9 @@ def main():
             context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort())
             page = context.new_page()
             page.on("pageerror", lambda error: errors.append(str(error)))
-            search = "#/explore?q=Muon&size=12&page=2"
-            page.goto(origin + "/index.html" + search)
-            link = page.locator('.post-card h3 a[href^="#/article/"]').nth(2)
+            search = "/explore/?q=Muon&size=12&page=2"
+            page.goto(origin + search)
+            link = page.locator('.post-card h3 a[href^="/article/"]').nth(2)
             assert link.get_attribute("target") is None
             card = link.locator("xpath=ancestor::article")
             actions = card.locator(".mirror-actions")
@@ -83,7 +83,7 @@ def main():
             page.wait_for_function("document.querySelector('#reader-number')?.textContent.endsWith('11882') && document.querySelector('#reader-status').textContent.includes('已排版')")
             assert page.locator("#article mjx-container").count() == 101
             assert page.locator('mjx-merror, [data-mml-node="merror"]').count() == 0
-            assert page.locator('script[src="./vendor/mathjax/tex-chtml-nofont.js"]').count() == 1
+            assert page.locator('script[src$="/vendor/mathjax/tex-chtml-nofont.js"]').count() == 1
             page.set_viewport_size({"width": 390, "height": 844})
             page.locator('.main-nav a[data-nav="series"]').wait_for()
             assert page.locator(".main-nav").evaluate("n => getComputedStyle(n).position") == "fixed"
@@ -97,11 +97,11 @@ def main():
             assert page.evaluate("originalHeader === document.querySelector('#site-header')")
             # Chapter query changes reuse the series DOM and retain TOC state.
             # Check the reported long series with motion enabled and reduced motion.
-            series_route = '#/series/series-e48ccca641f8'
+            series_route = '/series/series-e48ccca641f8/'
             for width, motion in ((1440, 'no-preference'), (390, 'reduce')):
                 page.set_viewport_size({'width': width, 'height': 1000 if width == 1440 else 844})
                 page.emulate_media(reduced_motion=motion)
-                page.goto(origin + '/' + series_route + '?chapter=9271')
+                page.goto(origin + series_route + '?chapter=9271')
                 page.locator('[data-chapter-post="9271"][aria-current="location"]').wait_for()
                 page.wait_for_function("document.activeElement?.id === 'chapter-9271'")
                 page.evaluate('''() => {
@@ -172,17 +172,17 @@ def main():
             catalog = json.loads((ROOT / "build/preview/catalog.json").read_text(encoding="utf8"))
             series = next(post["seriesId"] for post in catalog["posts"] if post["id"] == "9119")
             page.goto(origin + "/#/series/" + series)
-            chapter = page.locator('#chapter-9119 h3 a[href^="#/article/9119?"]')
+            chapter = page.locator('#chapter-9119 h3 a[href^="/article/9119/?"]')
             chapter.click()
             page.wait_for_function("document.querySelector('#reader-number')?.textContent.endsWith('09119') && document.querySelector('#reader-status').textContent.includes('已排版')")
-            assert page.locator("#reader-back").get_attribute("href") == "#/series/" + series
+            assert page.locator("#reader-back").get_attribute("href") == "/series/" + series + "/"
             for label, key, value in (("中文分词", "q", "中文分词系列"), ("最小熵", "tag", "最小熵")):
                 page.goto(origin + "/#/article/9752")
                 link = page.locator("#article").get_by_role("link", name=label, exact=True).first
-                target = "#/explore?" + urlencode({key: value})
+                target = "/explore/?" + urlencode({key: value})
                 assert link.get_attribute("href") == target and link.get_attribute("target") is None
                 link.click()
-                page.wait_for_url(origin + "/" + target)
+                page.wait_for_url(origin + target)
                 assert page.locator("#explore-search" if key == "q" else "#tag-filter").input_value() == value
                 page.locator(".post-card").first.wait_for()
 

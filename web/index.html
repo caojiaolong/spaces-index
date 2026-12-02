@@ -32,16 +32,16 @@
     <a class="skip-link" href="#main">跳到主要内容</a>
 
     <header class="site-header" id="site-header">
-      <a class="brand" href="#/" aria-label="科学空间索引首页">
+      <a class="brand" href="./" aria-label="科学空间索引首页">
         <span class="brand-mark" aria-hidden="true"><img src="./favicon.svg" alt="" width="34" height="34"></span>
         <span class="brand-type"><span>科学空间<span class="brand-muted">索引</span></span><span class="brand-subtitle">SCIENTIFIC SPACES</span></span>
       </a>
       <nav class="main-nav" aria-label="主要导航">
-        <a href="#/" data-nav="home"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5.5 9v11h5v-6h3v6h5V9"/></svg>首页</a>
-        <a href="#/explore" data-nav="explore"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>探索</a>
-        <a href="#/topics" data-nav="topics"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.2"/></svg>主题</a>
-        <a href="#/series" data-nav="series"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-series"/></svg>系列</a>
-        <a href="#/about" data-nav="about"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>关于</a>
+        <a href="./" data-nav="home"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5.5 9v11h5v-6h3v6h5V9"/></svg>首页</a>
+        <a href="./explore/" data-nav="explore"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>探索</a>
+        <a href="./topics/" data-nav="topics"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.2"/></svg>主题</a>
+        <a href="./series/" data-nav="series"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-series"/></svg>系列</a>
+        <a href="./about/" data-nav="about"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>关于</a>
       </nav>
       <div class="header-actions">
         <a class="github-link icon-button" id="github-link" href="https://github.com/caojiaolong/spaces-index" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看项目" title="在 GitHub 查看项目">
@@ -102,9 +102,9 @@
 <template id="reader-template">
   <section class="page-shell reader-shell">
     <div class="reader-layout">
-    <nav class="reader-breadcrumb" aria-label="文章位置"><a href="#/">首页</a><span aria-hidden="true">/</span><a id="reader-back" href="#/explore">返回文章列表</a><span aria-hidden="true">/</span><span>Markdown 阅读</span></nav>
+    <nav class="reader-breadcrumb" aria-label="文章位置"><a href="./">首页</a><span aria-hidden="true">/</span><a id="reader-back" href="./explore/">返回文章列表</a><span aria-hidden="true">/</span><span>Markdown 阅读</span></nav>
       <header class="article-heading">
-        <div class="article-kicker"><a id="reader-topic" href="#/explore">科学空间</a><span id="reader-number">ARTICLE</span></div>
+        <div class="article-kicker"><a id="reader-topic" href="./explore/">科学空间</a><span id="reader-number">ARTICLE</span></div>
         <h1 id="reader-title" class="page-title">正在载入文章…</h1>
         <div class="article-byline post-meta"><span>苏剑林</span><span class="byline-separator">/</span><time id="reader-date"></time><span id="reader-length"></span><span id="reader-views" class="view-count" hidden></span></div>
         <a class="reader-series" id="reader-series" hidden></a>
@@ -192,6 +192,7 @@
     <button class="back-to-top" id="back-to-top" type="button" aria-label="返回页面顶部" aria-hidden="true" tabindex="-1" title="返回顶部">
       <span aria-hidden="true">↑</span>
     </button>
+    <script defer src="./routes.js"></script>
     <script defer src="./library.js"></script>
     <script defer src="./mirror.js"></script>
     <script defer src="./reader.js"></script>

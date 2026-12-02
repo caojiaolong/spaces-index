@@ -342,6 +342,20 @@ def rename_generation(source: Path, destination: Path) -> None:
             time.sleep(0.05 * 2 ** attempt)
 
 
+def write_route_pages(output: Path, catalog: dict) -> None:
+    shell = (output / "index.html").read_text(encoding="utf-8")
+    routes = [("explore",), ("topics",), ("series",), ("about",)]
+    routes += [("article", p["id"]) for p in catalog["posts"] if re.fullmatch(r"[1-9]\d*", p["id"])]
+    routes += [("series", s["id"]) for s in catalog["series"]]
+    routes += [("topics", t["slug"]) for t in catalog["topics"]]
+    # Pages serves directories directly, even when the first visit is a deep link.
+    for route in routes:
+        folder = output.joinpath(*route)
+        folder.mkdir(parents=True, exist_ok=True)
+        entry = shell.replace('="./', '="' + "../" * len(route))
+        (folder / "index.html").write_text(entry, encoding="utf-8")
+
+
 def build_site(
     input_path: Path,
     output_dir: Path,
@@ -430,6 +444,7 @@ def build_site(
         catalog["localPreview"] = True
         (output_dir / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
     catalog["bodySearchIndex"] = write_body_search_index(output_dir, catalog["mirrors"])
+    write_route_pages(output_dir, catalog)
     with catalog_path.open("w", encoding="utf-8", newline="\n") as handle:
         json.dump(catalog, handle, ensure_ascii=False, indent=2)
         handle.write("\n")

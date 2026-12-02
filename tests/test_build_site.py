@@ -233,6 +233,12 @@ def test_build_is_deterministic_and_replaces_stale_output() -> None:
         build_site(input_path, output_dir, web_dir=web_dir)
         first_catalog = (output_dir / "catalog.json").read_bytes()
         assert (output_dir / "index.html").is_file()
+        assert (output_dir / "explore" / "index.html").is_file()
+        built = json.loads(first_catalog)
+        for group, segment in (("article", built["posts"][0]["id"]),
+                               ("series", built["series"][0]["id"]),
+                               ("topics", built["topics"][0]["slug"])):
+            assert (output_dir / group / segment / "index.html").is_file()
         assert (output_dir / "assets" / "app.js").is_file()
         assert (output_dir / GENERATED_SITE_MARKER).is_file()
 
@@ -256,7 +262,10 @@ def test_build_selects_counter_for_the_target_environment(tmp_path, monkeypatch,
     monkeypatch.setenv("SPACES_READ_COUNTS_ENDPOINT", endpoint)
     input_path = tmp_path / "posts.json"
     input_path.write_text(json.dumps(SAMPLE_POSTS), encoding="utf-8")
-    catalog = build_site(input_path, tmp_path / "build" / "preview", web_dir=ROOT / "tests",
+    web_dir = tmp_path / "web"
+    web_dir.mkdir()
+    (web_dir / "index.html").write_text("<html></html>", encoding="utf8")
+    catalog = build_site(input_path, tmp_path / "build" / "preview", web_dir=web_dir,
                          local_articles=tmp_path / "data" / "articles" if preview else None)
     assert catalog.get("readCountsEndpoint") == expected
 

@@ -50,7 +50,7 @@ def check_completed_revisit(page, origin, catalog):
         localStorage.setItem('spaces-index-last-read-post-v1', '9902');
     }""")
     page.reload()
-    expect(page.locator("#continue-reading a").first).to_have_attribute("href", re.compile(r"#/article/9902\?"))
+    expect(page.locator("#continue-reading a").first).to_have_attribute("href", re.compile(r"/article/9902/\?"))
     muon = page.locator('.post-card[data-reading-post="12014"] h3 a')
     title = next(p["title"] for p in posts if p["id"] == "12014")
     pending = []
@@ -209,7 +209,7 @@ def check_view_counts(page, origin, catalog):
     expect(label(missing)).to_be_hidden()
 
     for sort in ("relevance", "latest", "oldest", "title", "views"):
-        page.goto(f"{origin}/#/explore?sort={sort}")
+        page.evaluate("sort => navigate('/explore', new URLSearchParams({sort}))", sort)
         expect(label(popular)).to_have_text("阅读量 1,234")
         expect(label(first_visit)).to_have_text("阅读量 1")
         expect(label(missing)).to_be_hidden()
@@ -222,7 +222,7 @@ def check_view_counts(page, origin, catalog):
     page.set_viewport_size({"width": 1440, "height": 1000})
     card.locator(".post-series-link").click()
     expect(page.locator(f'.timeline [data-view-count="{popular}"]')).to_have_text("阅读量 1,234")
-    page.goto(f"{origin}/#/topics/{by_id[popular]['topics'][0]}")
+    page.evaluate("name => navigate(topicPath(name))", by_id[popular]["topics"][0])
     expect(label(popular)).to_have_text("阅读量 1,234")
 
     page.unroute(endpoint)
@@ -270,7 +270,7 @@ def main():
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(origin)
-            first_article = page.locator('.post-card:has(h3 a[href^="#/article/"])').first
+            first_article = page.locator('.post-card:has(h3 a[href^="/article/"])').first
             first_article.wait_for()
             first_id = first_article.get_attribute("data-reading-post")
             with page.expect_download() as listed:
@@ -282,7 +282,7 @@ def main():
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth"), page.evaluate("[...document.querySelectorAll('body *')].filter(n => n.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(n => [n.tagName, n.className, n.getBoundingClientRect().right])")
             page.set_viewport_size({"width": 1440, "height": 1000})
             public_site = "https://caojiaolong.github.io/spaces-index/"
-            share_url = public_site + "#/article/" + first_article.get_attribute("data-reading-post")
+            share_url = public_site + "article/" + first_article.get_attribute("data-reading-post") + "/"
             first_article.get_by_role("button", name="分享文章链接").click()
             expect(first_article.get_by_role("status")).to_have_text("文章链接已复制")
             expect(first_article.get_by_role("status")).to_have_css("clip-path", "inset(50%)")
@@ -293,7 +293,7 @@ def main():
                 check_feedback_size(first_article.get_by_role("button", name="复制 Markdown"), first_article.get_by_role("status"))
             first_article.locator("h3 a").click()
             page.locator("#reader-actions:not([hidden])").wait_for()
-            assert "#/article/" in page.url
+            assert "/article/" in page.url
             page.get_by_role("button", name="分享文章链接").click()
             expect(page.locator("#reader-copy-status")).to_have_text("文章链接已复制")
             expect(page.locator("#reader-copy-status")).to_have_css("clip-path", "inset(50%)")
@@ -397,7 +397,7 @@ def main():
                     toc.last.click()
                     page.wait_for_function("document.querySelector('#reader-toc a:last-child').getAttribute('aria-current') === 'location'")
                     assert page.locator("#series-pagination a").count() > 0
-                    assert page.locator('#article a[href^="#/article/"]').count() > 0
+                    assert page.locator('#article a[href^="/article/"]').count() > 0
                     page.evaluate("scrollTo(0, 0)")
                     while page.locator("html").get_attribute("data-theme") != "dark":
                         page.locator("#theme-toggle").click()
@@ -430,7 +430,7 @@ def main():
             page.goto(f"{origin}/reader.html?id=11885")
             page.locator("#reader-actions:not([hidden])").wait_for()
             page.locator("#series-pagination a").first.click()
-            page.wait_for_url(lambda url: "#/article/11882?" in url)
+            page.wait_for_url(lambda url: "/article/11882/?" in url)
             # Unknown article IDs remain unavailable even though numeric paths
             # are supported; the catalogue is the publication/preview boundary.
             page.goto(f"{origin}/reader.html?id=999999999")

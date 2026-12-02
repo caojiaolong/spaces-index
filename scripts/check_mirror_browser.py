@@ -118,14 +118,14 @@ def main():
             assert page.locator("#markdown-source").is_visible()
             assert page.locator("#markdown-source").evaluate("n => n.selectionEnd - n.selectionStart === n.value.length")
             page.goto(f"{origin}/index.html#/explore?q=DDPM")
-            page.locator('a[href^="#/article/9119?"]').wait_for()
+            page.locator('a[href^="/article/9119/?"]').wait_for()
             with page.expect_download() as listed:
                 page.locator('.post-card[data-reading-post="9119"]').get_by_role("button", name="下载 Markdown").click()
             assert_markdown_download(listed.value, "9119", (ROOT / "data/articles/9119/article.md").read_text(encoding="utf8"))
             catalog = json.loads((ROOT / "_site/catalog.json").read_text(encoding="utf-8"))
             series = next(post["seriesId"] for post in catalog["posts"] if post["id"] == "9119")
             page.goto(f"{origin}/index.html#/series/{series}")
-            page.locator('#chapter-9119 a[href^="#/article/9119?"]').wait_for()
+            page.locator('#chapter-9119 a[href^="/article/9119/?"]').wait_for()
             assert not errors, errors
             results["guards"] = {"withdrawn_hidden": True, "tampered_hidden": True, "clipboard_fallback": True,
                                  "catalog_entry": True, "javascript_errors": errors}

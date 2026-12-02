@@ -90,7 +90,7 @@ def standalone_anchor(topic: str) -> str:
 
 
 def series_page_url(series: str) -> str:
-    return f"{PAGES_URL}#/series/{stable_series_id(series)}"
+    return f"{PAGES_URL}series/{stable_series_id(series)}/"
 
 
 def posts_for_topic(posts: list[dict[str, Any]], topic: str) -> list[dict[str, Any]]:
@@ -267,9 +267,9 @@ def render_readme(posts: list[dict[str, Any]]) -> str:
         '<p align="center">',
         f'  <a href="{PAGES_URL}"><strong>开始阅读</strong></a>',
         "  ·",
-        f'  <a href="{PAGES_URL}#/explore">查找文章</a>',
+        f'  <a href="{PAGES_URL}explore/">查找文章</a>',
         "  ·",
-        f'  <a href="{PAGES_URL}#/series">系列书架</a>',
+        f'  <a href="{PAGES_URL}series/">系列书架</a>',
         "  ·",
         f'  <a href="{SOURCE_URL}">访问科学空间</a>',
         "  ·",
@@ -295,11 +295,11 @@ def render_readme(posts: list[dict[str, Any]]) -> str:
         "",
         "| 你想做什么 | 从这里开始 |",
         "| --- | --- |",
-        f"| 找回一篇文章 | 搜索标题、标签、系列、小结或正文，点击匹配的正文摘录可直接读到对应段落。[文章检索]({PAGES_URL}#/explore) |",
-        f"| 围绕一个方向读下去 | [主题漫游]({PAGES_URL}#/topics)：浏览相关主题，发现它们共同收录的文章。 |",
-        f"| 从头读完一个系列 | [系列书架]({PAGES_URL}#/series)：按章节顺序阅读，查看进度，找到下一篇未读文章。 |",
+        f"| 找回一篇文章 | 搜索标题、标签、系列、小结或正文，点击匹配的正文摘录可直接读到对应段落。[文章检索]({PAGES_URL}explore/) |",
+        f"| 围绕一个方向读下去 | [主题漫游]({PAGES_URL}topics/)：浏览相关主题，发现它们共同收录的文章。 |",
+        f"| 从头读完一个系列 | [系列书架]({PAGES_URL}series/)：按章节顺序阅读，查看进度，找到下一篇未读文章。 |",
         "",
-        f"第一次来？可以从 [RoPE]({PAGES_URL}#/explore?q=RoPE)、[DDPM]({PAGES_URL}#/explore?q=DDPM) 或 [Muon]({PAGES_URL}#/explore?q=Muon) 开始。也可以直接翻阅下方的[完整目录](#目录)。",
+        f"第一次来？可以从 [RoPE]({PAGES_URL}explore/?q=RoPE)、[DDPM]({PAGES_URL}explore/?q=DDPM) 或 [Muon]({PAGES_URL}explore/?q=Muon) 开始。也可以直接翻阅下方的[完整目录](#目录)。",
         "",
         "## 读不懂的地方，带着原文问 AI",
         "",

@@ -108,7 +108,7 @@ function makeYearRange(catalog, state) {
 
 let bodyIndexRequest, bodyIndex;
 function loadBodyIndex(url) {
-  if (!bodyIndexRequest) bodyIndexRequest = fetch(url).then(async response => {
+  if (!bodyIndexRequest) bodyIndexRequest = fetch(siteAsset(url)).then(async response => {
     if (!response.ok) throw Error("正文索引读取失败");
     // Some static hosts also send Content-Encoding for .gz and fetch decodes it.
     const bytes = new Uint8Array(await response.arrayBuffer());

@@ -468,7 +468,7 @@ function renderHome(catalog) {
   const search = createElement("input", { id: "home-search", type: "search", placeholder: "搜索标题、标签或正文", attrs: { "aria-label": "搜索文章", autocomplete: "off" } });
   const form = createElement("form", { className: "home-search", attrs: { role: "search" }, on: { submit: (event) => {
     event.preventDefault();
-    setHash("/explore", new URLSearchParams(search.value.trim() ? { q: search.value.trim() } : {}));
+    navigate("/explore", new URLSearchParams(search.value.trim() ? { q: search.value.trim() } : {}));
   } } }, [
     searchIcon(), search,
     createElement("button", { type: "submit", text: "搜索 →", attrs: { "aria-label": "搜索文章" } }),
@@ -495,7 +495,7 @@ function renderHome(catalog) {
   fillContinueReading(continuation, catalog);
   shell.append(continuation);
   const recent = createElement("section", { className: "home-latest content-section" });
-  const articles = createElement("div", { className: "latest-column" }, [createSectionHeading("New in the index", "最近更新", null, { label: "全部文章 ↗", href: "#/explore" })]);
+  const articles = createElement("div", { className: "latest-column" }, [createSectionHeading("New in the index", "最近更新", null, { label: "全部文章 ↗", href: siteRoute("/explore") })]);
   const list = createElement("div", { className: "post-list" });
   [...catalog.posts].sort((a, b) => dateNumber(b.date) - dateNumber(a.date)).slice(0, 4).forEach((post, index) => {
     const card = makePostCard(post);
@@ -512,20 +512,20 @@ function renderHome(catalog) {
   shell.append(recent);
 
   const bookshelf = createElement("section", { className: "content-section bookshelf" }, [
-    createSectionHeading("Read in sequence", "把思考，读成一本书", null, { label: "全部系列 ↗", href: "#/series" }),
+    createSectionHeading("Read in sequence", "把思考，读成一本书", null, { label: "全部系列 ↗", href: siteRoute("/series") }),
   ]);
   const grid = createElement("div", { className: "series-grid" });
   [...catalog.series].sort((a, b) => b.count - a.count).slice(0, 3).forEach((series) => grid.append(makeSeriesCard(series)));
   bookshelf.append(grid);
   if (catalog.series.length) shell.append(bookshelf);
   const topics = createElement("section", { className: "content-section home-topics" }, [
-    createSectionHeading("Find your field", "从一个方向出发", null, { label: "探索主题关联 ↗", href: "#/topics" }),
+    createSectionHeading("Find your field", "从一个方向出发", null, { label: "探索主题关联 ↗", href: siteRoute("/topics") }),
   ]);
   topics.append(makeTopicGroups(catalog));
   shell.append(topics, createElement("section", { className: "library-note" }, [
     createElement("span", { className: "brand-mark", text: "∿", attrs: { "aria-hidden": "true" } }),
     createElement("div", {}, [createElement("h2", { text: "为长久的写作，留一个常新的入口。" }), createElement("p", { text: "人工整理帖容易随时间停更。这个索引持续更新分类与系列，并提供忠于原文的 Markdown，方便非商业学习、保存与提问。阅读与引用始终保留科学空间原文出处。" })]),
-    createElement("a", { className: "text-link", href: "#/about", text: "关于索引 ↗" }),
+    createElement("a", { className: "text-link", href: siteRoute("/about"), text: "关于索引 ↗" }),
   ]));
   [articles, bookshelf, topics].forEach((section, index) => {
     section.querySelector(".section-heading").dataset.ordinal = String(index + 1).padStart(2, "0");
@@ -567,13 +567,13 @@ function renderTopicIndex(catalog) {
 
 function renderSeriesDetail(catalog, id) {
   const series = catalog.series.find((item) => item.id === id);
-  if (!series) return renderNotFound("没有找到这个系列", "它可能还未达到两篇，或系列规则已经更新。", "#/series");
+  if (!series) return renderNotFound("没有找到这个系列", "它可能还未达到两篇，或系列规则已经更新。", siteRoute("/series"));
   const posts = postsForSeries(catalog, series);
   const view = createElement("div", { className: "view" });
   const shell = createElement("div", { className: "page-shell" });
   shell.append(createElement("section", { className: "page-hero series-detail-hero" }, [
     createElement("div", {}, [
-      createElement("a", { className: "back-link", href: "#/series", text: "← 系列书架" }),
+      createElement("a", { className: "back-link", href: siteRoute("/series"), text: "← 系列书架" }),
       createElement("p", { className: "eyebrow", text: series.topic || "Collected essays" }),
       createElement("h1", { className: "page-title", text: series.name }),
       createElement("p", { className: "page-description", text: `${posts.length} 篇文章${series.startDate && series.endDate ? ` · ${series.startDate.slice(0, 4)} — ${series.endDate.slice(0, 4)}` : ""}` }),
@@ -595,7 +595,7 @@ function renderSeriesDetail(catalog, id) {
       href: seriesChapterHref(series, post), className: isPostRead(post.id) ? "is-read" : "", dataset: { chapterPost: post.id },
       on: { click: (event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        if (event.currentTarget.getAttribute("href") !== location.hash) return;
+        if (event.currentTarget.getAttribute("href") !== location.pathname + location.search) return;
         event.preventDefault();
         syncSeriesChapter(post.id, { scroll: true, smooth: true });
       } },

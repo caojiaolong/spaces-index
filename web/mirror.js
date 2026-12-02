@@ -31,7 +31,7 @@
     try { root.localStorage.setItem(AI_PREFERENCE, provider.id); } catch { /* Use this choice for the current article. */ }
     return provider;
   }
-  function publicSiteBase({ baseUrl = root.document?.baseURI, localPreview = false } = {}) {
+  function publicSiteBase({ baseUrl = typeof siteBase !== "undefined" ? siteBase.href : PUBLIC_BASE, localPreview = false } = {}) {
     let base;
     try { base = new URL(baseUrl || PUBLIC_BASE); } catch { base = new URL(PUBLIC_BASE); }
     const privateHost = /^(localhost|.*\.(localhost|local)|[^.]+|[\d.]+|\[.*\])$/i.test(base.hostname);
@@ -55,7 +55,7 @@
     }, 2200));
   }
   async function shareArticle(id, status, options, button) {
-    const url = new URL(`#/article/${encodeURIComponent(id)}`, publicSiteBase(options)).href;
+    const url = new URL(`article/${encodeURIComponent(id)}/`, publicSiteBase(options)).href;
     status.replaceChildren();
     try {
       await copy(url);
@@ -111,7 +111,7 @@
     return text;
   }
   async function load(id, expected) {
-    const response = await fetch(path(id), { cache: "no-store" });
+    const response = await fetch(siteAsset(path(id)), { cache: "no-store" });
     if (!response.ok) throw new Error("Markdown 暂不可用，可能已下架，请阅读原文。");
     return verify(await response.text(), expected);
   }

@@ -15,11 +15,11 @@ def test_web_shell_has_all_views_and_expected_runtime_assets():
         for link in soup.select("nav[aria-label='主要导航'] a[data-nav]")
     }
     assert navigation == {
-        "home": "#/",
-        "explore": "#/explore",
-        "topics": "#/topics",
-        "series": "#/series",
-        "about": "#/about",
+        "home": "./",
+        "explore": "./explore/",
+        "topics": "./topics/",
+        "series": "./series/",
+        "about": "./about/",
     }
     assert soup.select_one("a.skip-link[href='#main']")
     assert not soup.select_one("main").has_attr("aria-live")
@@ -46,6 +46,7 @@ def test_web_shell_has_all_views_and_expected_runtime_assets():
     scripts = [script.get("src") for script in soup.select("script[src]")]
     assert stylesheets == ["./styles.css", "./reader.css"]
     assert scripts == [
+        "./routes.js",
         "./library.js",
         "./mirror.js",
         "./reader.js",
@@ -74,7 +75,7 @@ def test_web_app_uses_safe_dom_and_expected_interaction_contract():
     assert 'id: "topic-page-size"' in source
     assert "results.length / state.pageSize" in source
     assert "posts.length / pageSize" in source
-    assert 'fetch("./catalog.json"' in source
+    assert 'fetch(siteAsset("./catalog.json")' in source
     assert 'location.protocol === "file:"' in source
     assert "uv run python -m http.server 8000 --directory _site" in source
     assert 'normalize("NFKC")' in source
