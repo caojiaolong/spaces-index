@@ -9450,5 +9450,12 @@
     "title": "如何让GDN2更稳定一些？（二）",
     "markdown_sha256": "61c250457be03886a6bbb8cad46414908974f3aeaaddbd4c1fcf22667f4f6401",
     "converter_version": 1
+  },
+  "12036": {
+    "status": "verified",
+    "checked_at": "2026-12-05T10:57:49+00:00",
+    "title": "从子串到词：无监督分词的边界校准",
+    "markdown_sha256": "679cf3aeac45f39764c8aaade13c4dde06e65ced0581777aaa8176bbe52e622f",
+    "converter_version": 1
   }
 }

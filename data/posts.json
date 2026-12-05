@@ -1,5 +1,20 @@
 [
   {
+    "id": "12036",
+    "title": "从子串到词：无监督分词的边界校准",
+    "url": "https://spaces.ac.cn/archives/12036",
+    "date": "2026-12-04",
+    "source_category": "信息时代",
+    "source_tags": [
+      "分词",
+      "无监督",
+      "语言模型",
+      "新词发现"
+    ],
+    "source_summary": "这篇文章从“子串”与“词”的概念差异出发，为10年前笔者所提的无监督分词模型补上了关键的“边界校准”，继而也完善了BytePiece的训练算法。",
+    "metadata_checked_at": "2026-12-05T10:57:49+00:00"
+  },
+  {
     "id": "12029",
     "title": "如何让GDN2更稳定一些？（二）",
     "url": "https://spaces.ac.cn/archives/12029",

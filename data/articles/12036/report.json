@@ -1,0 +1,45 @@
+{
+  "metadata": {
+    "id": "12036",
+    "title": "从子串到词：无监督分词的边界校准",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12036",
+    "date": "2026-12-04",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "分词",
+      "无监督",
+      "语言模型",
+      "新词发现"
+    ],
+    "source_summary": "这篇文章从“子串”与“词”的概念差异出发，为10年前笔者所提的无监督分词模型补上了关键的“边界校准”，继而也完善了BytePiece的训练算法。"
+  },
+  "validation": {
+    "passed": true,
+    "checks": {
+      "text_math_image_order": true,
+      "latex_exact_sequence": true,
+      "headings_exact_sequence": true,
+      "links_exact_sequence": true,
+      "images_exact_sequence": true,
+      "code_exact_sequence": true
+    },
+    "formula_count": 106,
+    "display_formula_count": 14,
+    "image_count": 0,
+    "heading_count": 8,
+    "code_block_count": 0,
+    "source_text_sha256": "254f58ca083a4a6fe63d4d5831deb32f79a1917de066ebf655d8f718a7e138e7",
+    "output_text_sha256": "254f58ca083a4a6fe63d4d5831deb32f79a1917de066ebf655d8f718a7e138e7",
+    "latex_sha256": "be00175019560ffba4730c30115d904563f668f10c6aa1538e31bbbc96ad2b09",
+    "body_sha256": "3a208443bdbd6d0a2dd7bbe129c4bcd8c590ae58e511808a64f3d153065fc0a8",
+    "converter_version": 1,
+    "markdown_sha256": "679cf3aeac45f39764c8aaade13c4dde06e65ced0581777aaa8176bbe52e622f"
+  },
+  "fetched_at": "2026-12-05T10:57:49+00:00",
+  "source_snapshot_sha256": "010b0743c8be31c6dd86293866a81f69dc6f7a2f0927f58e9291ca3a1342b23e",
+  "images": {},
+  "publication_policy": "config/mirror.json"
+}

@@ -33,7 +33,7 @@
 
 | 收录文章 | 知识主题 | 文章系列 | 最新文章 |
 | ---: | ---: | ---: | :---: |
-| 1350 篇 | 17 个 | 57 个 | 2026-12-02 |
+| 1351 篇 | 17 个 | 57 个 | 2026-12-04 |
 
 ## 从哪里开始
 
@@ -77,7 +77,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
   - [更别致的词向量模型（6 篇）](https://caojiaolong.github.io/spaces-index/series/series-83ff2143be8b/)
   - [不可思议的Word2Vec（6 篇）](https://caojiaolong.github.io/spaces-index/series/series-b9f4ef1c4dfa/)
   - [非系列文章（9 篇）](#series-embeddings-standalone)
-- [大模型与Transformer（159 篇）](#topic-transformer)
+- [大模型与Transformer（160 篇）](#topic-transformer)
   - [如何让GDN2更稳定一些？（2 篇）](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
   - [MoE环游记（9 篇）](https://caojiaolong.github.io/spaces-index/series/series-34fc554ca8f0/)
   - [MuP之上（4 篇）](https://caojiaolong.github.io/spaces-index/series/series-894387d0ec66/)
@@ -85,7 +85,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
   - [“闭门造车”之多模态思路浅谈（3 篇）](https://caojiaolong.github.io/spaces-index/series/series-2e7d3298470e/)
   - [对齐全量微调！这是我看过最精彩的LoRA改进（2 篇）](https://caojiaolong.github.io/spaces-index/series/series-2e10ffe13211/)
   - [重温SSM（4 篇）](https://caojiaolong.github.io/spaces-index/series/series-5070561d10c9/)
-  - [非系列文章（114 篇）](#series-transformer-standalone)
+  - [非系列文章（115 篇）](#series-transformer-standalone)
 - [生成模型（124 篇）](#topic-generative-models)
   - [生成扩散模型漫谈（31 篇）](https://caojiaolong.github.io/spaces-index/series/series-e48ccca641f8/)
   - [细水长flow（5 篇）](https://caojiaolong.github.io/spaces-index/series/series-9738e76a3125/)
@@ -131,10 +131,10 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 - [几何与方程（106 篇）](#topic-geometry-equations)
   - [理解黎曼几何（8 篇）](https://caojiaolong.github.io/spaces-index/series/series-41868e210e17/)
   - [非系列文章（98 篇）](#series-geometry-equations-standalone)
-- [NLP与信息抽取（94 篇）](#topic-nlp)
+- [NLP与信息抽取（95 篇）](#topic-nlp)
   - [中文分词系列（8 篇）](https://caojiaolong.github.io/spaces-index/series/series-73a0edf1cd6e/)
   - [OCR技术浅探（10 篇）](https://caojiaolong.github.io/spaces-index/series/series-2315cbccffcf/)
-  - [非系列文章（76 篇）](#series-nlp-standalone)
+  - [非系列文章（77 篇）](#series-nlp-standalone)
 - [工程工具（124 篇）](#topic-engineering)
   - [通用爬虫探索（3 篇）](https://caojiaolong.github.io/spaces-index/series/series-c6d727fb3c99/)
   - [非系列文章（121 篇）](#series-engineering-standalone)
@@ -165,6 +165,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 ## 最近 10 篇文章
 
+- 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
 - 2026-12-02 - [如何让GDN2更稳定一些？（二）](https://spaces.ac.cn/archives/12029) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
 - 2026-11-28 - [Bytepiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
 - 2026-11-23 - [Muon背后的优化理论：1. 全量、随机与动量](https://spaces.ac.cn/archives/12014)
@@ -174,7 +175,6 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 - 2026-10-27 - [从参数对称性到有效学习率](https://spaces.ac.cn/archives/11985)
 - 2026-10-19 - [连续化 Softmax Attention](https://spaces.ac.cn/archives/11980)
 - 2026-10-15 - [慢即是快：2. Adam的尽头还是Muon？](https://spaces.ac.cn/archives/11964) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-ac4217dcb4fe/)
-- 2026-10-09 - [如何让GDN2更稳定一些？（一）](https://spaces.ac.cn/archives/11945) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
 
 ## 主题分类
 
@@ -379,7 +379,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 <a id="topic-transformer"></a>
 <details>
-<summary><strong>大模型与Transformer</strong> · 159 篇</summary>
+<summary><strong>大模型与Transformer</strong> · 160 篇</summary>
 
 [返回目录](#目录)
 
@@ -459,6 +459,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 <a id="series-transformer-standalone"></a>
 #### 非系列文章 [返回目录](#目录)
 
+- 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
 - 2026-11-01 - [平均之路：从Attention到TTT](https://spaces.ac.cn/archives/11993)
 - 2026-10-19 - [连续化 Softmax Attention](https://spaces.ac.cn/archives/11980)
 - 2026-08-09 - [除了交叉熵，LM Loss还有什么选择？](https://spaces.ac.cn/archives/11854)
@@ -1593,7 +1594,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 <a id="topic-nlp"></a>
 <details>
-<summary><strong>NLP与信息抽取</strong> · 94 篇</summary>
+<summary><strong>NLP与信息抽取</strong> · 95 篇</summary>
 
 [返回目录](#目录)
 
@@ -1626,6 +1627,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 <a id="series-nlp-standalone"></a>
 #### 非系列文章 [返回目录](#目录)
 
+- 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
 - 2026-11-28 - [Bytepiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
 - 2026-07-16 - [基于排序不等式的相似度指标](https://spaces.ac.cn/archives/11818)
 - 2024-01-09 - [局部余弦相似度大，全局余弦相似度一定也大吗？](https://spaces.ac.cn/archives/9931)

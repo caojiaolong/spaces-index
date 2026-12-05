@@ -2,7 +2,7 @@
 
 [返回主题索引](README.md) · [文档导航](../README.md)
 
-共 94 篇。
+共 95 篇。
 
 <a id="series-nlp-73a0edf1cd"></a>
 #### 中文分词系列
@@ -106,6 +106,10 @@
 <a id="series-nlp-standalone"></a>
 #### 非系列文章
 
+- 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
+  - 原站分类：信息时代
+  - 原站标签：分词、无监督、语言模型、新词发现
+  - 小结摘录：这篇文章从“子串”与“词”的概念差异出发，为10年前笔者所提的无监督分词模型补上了关键的“边界校准”，继而也完善了BytePiece的训练算法。
 - 2026-11-28 - [Bytepiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
   - 原站分类：信息时代
   - 原站标签：分词、无监督、新词发现、bytepiece
