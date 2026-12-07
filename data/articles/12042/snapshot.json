@@ -1,0 +1,25 @@
+{
+  "metadata": {
+    "id": "12042",
+    "title": "最优截断阈值的Scaling Law",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12042",
+    "date": "2026-12-07",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "统计",
+      "最优",
+      "无监督",
+      "尺度定律"
+    ],
+    "source_summary": "这篇文章从两个简单的理论假设出发，推导了BytePiece中的min_count参数的Scaling Law，并实验验证了结果的有效性。这也为Scaling Law的普适性提供了一个新例子，表明Scaling Law并非是LLM专属的内容。 （注：本文的结果已经内置在 BytePiece 0.9.2 中，设置 min_count='auto' 即可开启，并已作为默认参数。）"
+  },
+  "fetched_at": "2026-12-07T11:49:57+00:00",
+  "source_snapshot_sha256": "9a444897cedc646ad9f7324b9eb7f0d7c79283e3358bd30ca9333d511ecac9e5",
+  "validators": {
+    "etag": null,
+    "last_modified": null
+  }
+}

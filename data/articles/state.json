@@ -9457,5 +9457,12 @@
     "title": "从子串到词：无监督分词的边界校准",
     "markdown_sha256": "679cf3aeac45f39764c8aaade13c4dde06e65ced0581777aaa8176bbe52e622f",
     "converter_version": 1
+  },
+  "12042": {
+    "status": "verified",
+    "checked_at": "2026-12-07T11:49:57+00:00",
+    "title": "最优截断阈值的Scaling Law",
+    "markdown_sha256": "f1be2b60b9537c76d1e15aa78c8739d54e375e4030c5e8483cf939c1f2f4ddf9",
+    "converter_version": 1
   }
 }

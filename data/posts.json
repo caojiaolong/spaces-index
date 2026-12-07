@@ -1,5 +1,20 @@
 [
   {
+    "id": "12042",
+    "title": "最优截断阈值的Scaling Law",
+    "url": "https://spaces.ac.cn/archives/12042",
+    "date": "2026-12-07",
+    "source_category": "信息时代",
+    "source_tags": [
+      "统计",
+      "最优",
+      "无监督",
+      "尺度定律"
+    ],
+    "source_summary": "这篇文章从两个简单的理论假设出发，推导了BytePiece中的min_count参数的Scaling Law，并实验验证了结果的有效性。这也为Scaling Law的普适性提供了一个新例子，表明Scaling Law并非是LLM专属的内容。 （注：本文的结果已经内置在 BytePiece 0.9.2 中，设置 min_count='auto' 即可开启，并已作为默认参数。）",
+    "metadata_checked_at": "2026-12-07T11:49:57+00:00"
+  },
+  {
     "id": "12036",
     "title": "从子串到词：无监督分词的边界校准",
     "url": "https://spaces.ac.cn/archives/12036",

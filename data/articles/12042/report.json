@@ -1,0 +1,45 @@
+{
+  "metadata": {
+    "id": "12042",
+    "title": "最优截断阈值的Scaling Law",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12042",
+    "date": "2026-12-07",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "统计",
+      "最优",
+      "无监督",
+      "尺度定律"
+    ],
+    "source_summary": "这篇文章从两个简单的理论假设出发，推导了BytePiece中的min_count参数的Scaling Law，并实验验证了结果的有效性。这也为Scaling Law的普适性提供了一个新例子，表明Scaling Law并非是LLM专属的内容。 （注：本文的结果已经内置在 BytePiece 0.9.2 中，设置 min_count='auto' 即可开启，并已作为默认参数。）"
+  },
+  "validation": {
+    "passed": true,
+    "checks": {
+      "text_math_image_order": true,
+      "latex_exact_sequence": true,
+      "headings_exact_sequence": true,
+      "links_exact_sequence": true,
+      "images_exact_sequence": true,
+      "code_exact_sequence": true
+    },
+    "formula_count": 41,
+    "display_formula_count": 3,
+    "image_count": 0,
+    "heading_count": 3,
+    "code_block_count": 0,
+    "source_text_sha256": "7e9d7e74f58a0cbe53312e65d54e8467b2fc56689e23c2490810a8eceb8da5b2",
+    "output_text_sha256": "7e9d7e74f58a0cbe53312e65d54e8467b2fc56689e23c2490810a8eceb8da5b2",
+    "latex_sha256": "c50140c6de56e8307202c9e7423c19e8c1ce95462cb473b108d4dfebadc098f2",
+    "body_sha256": "85e2a31ac078716732ec732d15a6586f8cd1d5f9ad5aa1c7cb3d66f3219fc76e",
+    "converter_version": 1,
+    "markdown_sha256": "f1be2b60b9537c76d1e15aa78c8739d54e375e4030c5e8483cf939c1f2f4ddf9"
+  },
+  "fetched_at": "2026-12-07T11:49:57+00:00",
+  "source_snapshot_sha256": "9a444897cedc646ad9f7324b9eb7f0d7c79283e3358bd30ca9333d511ecac9e5",
+  "images": {},
+  "publication_policy": "config/mirror.json"
+}

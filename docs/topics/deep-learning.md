@@ -2,7 +2,7 @@
 
 [返回主题索引](README.md) · [文档导航](../README.md)
 
-共 123 篇。
+共 124 篇。
 
 <a id="series-deep-learning-69126a7846"></a>
 #### 重新思考学习率与Batch Size
@@ -118,6 +118,10 @@
 <a id="series-deep-learning-standalone"></a>
 #### 非系列文章
 
+- 2026-12-07 - [最优截断阈值的Scaling Law](https://spaces.ac.cn/archives/12042)
+  - 原站分类：信息时代
+  - 原站标签：统计、最优、无监督、尺度定律
+  - 小结摘录：这篇文章从两个简单的理论假设出发，推导了BytePiece中的min_count参数的Scaling Law，并实验验证了结果的有效性。这也为Scaling Law的普适性提供了一个新例子，表明Scaling Law并非是LLM专属的内容。 （注：本文的结果已经内置在 BytePiece 0.9.2 中，设置 min_count='auto' 即可开启，并已作为默认参数。）
 - 2026-08-09 - [除了交叉熵，LM Loss还有什么选择？](https://spaces.ac.cn/archives/11854)
   - 原站分类：数学研究
   - 原站标签：最优、语言模型、损失函数、梯度

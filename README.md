@@ -33,7 +33,7 @@
 
 | 收录文章 | 知识主题 | 文章系列 | 最新文章 |
 | ---: | ---: | ---: | :---: |
-| 1351 篇 | 17 个 | 57 个 | 2026-12-04 |
+| 1352 篇 | 17 个 | 57 个 | 2026-12-07 |
 
 ## 从哪里开始
 
@@ -66,12 +66,12 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 <details>
 <summary><strong>展开完整主题、系列与非系列目录</strong></summary>
 
-- [深度学习基础（123 篇）](#topic-deep-learning)
+- [深度学习基础（124 篇）](#topic-deep-learning)
   - [重新思考学习率与Batch Size（4 篇）](https://caojiaolong.github.io/spaces-index/series/series-7e434c5c57cd/)
   - [多任务学习漫谈（3 篇）](https://caojiaolong.github.io/spaces-index/series/series-0ac96064005b/)
   - [“让Keras更酷一些！”（7 篇）](https://caojiaolong.github.io/spaces-index/series/series-578e6271b73c/)
   - [文本情感分类（4 篇）](https://caojiaolong.github.io/spaces-index/series/series-4b0540d8f579/)
-  - [非系列文章（105 篇）](#series-deep-learning-standalone)
+  - [非系列文章（106 篇）](#series-deep-learning-standalone)
 - [词向量与Embedding（24 篇）](#topic-embeddings)
   - [CoSENT（3 篇）](https://caojiaolong.github.io/spaces-index/series/series-380e395e0231/)
   - [更别致的词向量模型（6 篇）](https://caojiaolong.github.io/spaces-index/series/series-83ff2143be8b/)
@@ -125,9 +125,9 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
   - [向量（5 篇）](https://caojiaolong.github.io/spaces-index/series/series-fae158475ede/)
   - [微积分学习（2 篇）](https://caojiaolong.github.io/spaces-index/series/series-d050b16b4d9c/)
   - [非系列文章（297 篇）](#series-math-standalone)
-- [概率统计与信息论（85 篇）](#topic-probability-info)
+- [概率统计与信息论（86 篇）](#topic-probability-info)
   - [最小熵原理（6 篇）](https://caojiaolong.github.io/spaces-index/series/series-2e7e2c469894/)
-  - [非系列文章（79 篇）](#series-probability-info-standalone)
+  - [非系列文章（80 篇）](#series-probability-info-standalone)
 - [几何与方程（106 篇）](#topic-geometry-equations)
   - [理解黎曼几何（8 篇）](https://caojiaolong.github.io/spaces-index/series/series-41868e210e17/)
   - [非系列文章（98 篇）](#series-geometry-equations-standalone)
@@ -165,6 +165,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 ## 最近 10 篇文章
 
+- 2026-12-07 - [最优截断阈值的Scaling Law](https://spaces.ac.cn/archives/12042)
 - 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
 - 2026-12-02 - [如何让GDN2更稳定一些？（二）](https://spaces.ac.cn/archives/12029) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
 - 2026-11-28 - [Bytepiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
@@ -174,13 +175,12 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 - 2026-11-01 - [平均之路：从Attention到TTT](https://spaces.ac.cn/archives/11993)
 - 2026-10-27 - [从参数对称性到有效学习率](https://spaces.ac.cn/archives/11985)
 - 2026-10-19 - [连续化 Softmax Attention](https://spaces.ac.cn/archives/11980)
-- 2026-10-15 - [慢即是快：2. Adam的尽头还是Muon？](https://spaces.ac.cn/archives/11964) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-ac4217dcb4fe/)
 
 ## 主题分类
 
 <a id="topic-deep-learning"></a>
 <details>
-<summary><strong>深度学习基础</strong> · 123 篇</summary>
+<summary><strong>深度学习基础</strong> · 124 篇</summary>
 
 [返回目录](#目录)
 
@@ -221,6 +221,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 <a id="series-deep-learning-standalone"></a>
 #### 非系列文章 [返回目录](#目录)
 
+- 2026-12-07 - [最优截断阈值的Scaling Law](https://spaces.ac.cn/archives/12042)
 - 2026-08-09 - [除了交叉熵，LM Loss还有什么选择？](https://spaces.ac.cn/archives/11854)
 - 2026-07-29 - [解构Scaling Law：优化、架构、数据的三重奏](https://spaces.ac.cn/archives/11833)
 - 2026-06-19 - [强制间隔投影（Margin-Enforcing Projection）](https://spaces.ac.cn/archives/11784)
@@ -1371,7 +1372,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 <a id="topic-probability-info"></a>
 <details>
-<summary><strong>概率统计与信息论</strong> · 85 篇</summary>
+<summary><strong>概率统计与信息论</strong> · 86 篇</summary>
 
 [返回目录](#目录)
 
@@ -1388,6 +1389,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 <a id="series-probability-info-standalone"></a>
 #### 非系列文章 [返回目录](#目录)
 
+- 2026-12-07 - [最优截断阈值的Scaling Law](https://spaces.ac.cn/archives/12042)
 - 2026-08-09 - [除了交叉熵，LM Loss还有什么选择？](https://spaces.ac.cn/archives/11854)
 - 2026-05-29 - [矩阵参数的奇异值熵越高越好吗？](https://spaces.ac.cn/archives/11767)
 - 2026-03-31 - [中位数（Median）简介](https://spaces.ac.cn/archives/11693)
