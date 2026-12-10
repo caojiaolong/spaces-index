@@ -284,6 +284,7 @@ function normalizeCatalog(raw) {
     localPreview: raw.localPreview === true,
     readCountsEndpoint: typeof raw.readCountsEndpoint === "string" ? raw.readCountsEndpoint : "",
     bodySearchIndex: raw.bodySearchIndex || "",
+    ubkLenses: raw.ubkLenses && typeof raw.ubkLenses === "object" ? raw.ubkLenses : null,
     tagOptions, tagsByName,
     posts,
     topics,
