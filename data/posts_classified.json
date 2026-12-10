@@ -1,5 +1,27 @@
 [
   {
+    "id": "12045",
+    "title": "如何让GDN2更稳定一些？（三）",
+    "url": "https://spaces.ac.cn/archives/12045",
+    "date": "2026-12-10",
+    "source_category": "信息时代",
+    "source_tags": [
+      "矩阵",
+      "线性",
+      "RNN",
+      "attention"
+    ],
+    "source_summary": "这篇文章我们从显式参数化角度探索新的GDN2稳定策略：由于上一篇文章我们已经求出了稳定区域的椭球方程，我们可以直接选择特殊的参数化，让对应的向量直接落到椭球内，从而以一种相当优雅的方式保证了GDN2的稳定性。",
+    "metadata_checked_at": "2026-12-10T17:00:42+00:00",
+    "topics": [
+      "大模型与Transformer"
+    ],
+    "series": "如何让GDN2更稳定一些？",
+    "series_index": 3,
+    "level": null,
+    "series_topic": "大模型与Transformer"
+  },
+  {
     "id": "12042",
     "title": "最优截断阈值的Scaling Law",
     "url": "https://spaces.ac.cn/archives/12042",

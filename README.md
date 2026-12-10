@@ -33,7 +33,7 @@
 
 | 收录文章 | 知识主题 | 文章系列 | 最新文章 |
 | ---: | ---: | ---: | :---: |
-| 1352 篇 | 17 个 | 57 个 | 2026-12-07 |
+| 1353 篇 | 17 个 | 57 个 | 2026-12-10 |
 
 ## 从哪里开始
 
@@ -77,8 +77,8 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
   - [更别致的词向量模型（6 篇）](https://caojiaolong.github.io/spaces-index/series/series-83ff2143be8b/)
   - [不可思议的Word2Vec（6 篇）](https://caojiaolong.github.io/spaces-index/series/series-b9f4ef1c4dfa/)
   - [非系列文章（9 篇）](#series-embeddings-standalone)
-- [大模型与Transformer（160 篇）](#topic-transformer)
-  - [如何让GDN2更稳定一些？（2 篇）](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
+- [大模型与Transformer（161 篇）](#topic-transformer)
+  - [如何让GDN2更稳定一些？（3 篇）](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
   - [MoE环游记（9 篇）](https://caojiaolong.github.io/spaces-index/series/series-34fc554ca8f0/)
   - [MuP之上（4 篇）](https://caojiaolong.github.io/spaces-index/series/series-894387d0ec66/)
   - [Transformer升级之路（21 篇）](https://caojiaolong.github.io/spaces-index/series/series-43ce6f7a2fb9/)
@@ -165,6 +165,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 ## 最近 10 篇文章
 
+- 2026-12-10 - [如何让GDN2更稳定一些？（三）](https://spaces.ac.cn/archives/12045) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
 - 2026-12-07 - [最优截断阈值的Scaling Law](https://spaces.ac.cn/archives/12042)
 - 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
 - 2026-12-02 - [如何让GDN2更稳定一些？（二）](https://spaces.ac.cn/archives/12029) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
@@ -174,7 +175,6 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 - 2026-11-09 - [让炼丹更科学一些（十一）：无调度学习率新思路](https://spaces.ac.cn/archives/12003) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-22f3c6204559/)
 - 2026-11-01 - [平均之路：从Attention到TTT](https://spaces.ac.cn/archives/11993)
 - 2026-10-27 - [从参数对称性到有效学习率](https://spaces.ac.cn/archives/11985)
-- 2026-10-19 - [连续化 Softmax Attention](https://spaces.ac.cn/archives/11980)
 
 ## 主题分类
 
@@ -380,7 +380,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 <a id="topic-transformer"></a>
 <details>
-<summary><strong>大模型与Transformer</strong> · 160 篇</summary>
+<summary><strong>大模型与Transformer</strong> · 161 篇</summary>
 
 [返回目录](#目录)
 
@@ -389,6 +389,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 
 - 2026-10-09 - [如何让GDN2更稳定一些？（一）](https://spaces.ac.cn/archives/11945)
 - 2026-12-02 - [如何让GDN2更稳定一些？（二）](https://spaces.ac.cn/archives/12029)
+- 2026-12-10 - [如何让GDN2更稳定一些？（三）](https://spaces.ac.cn/archives/12045)
 
 <a id="series-transformer-f5569856ba"></a>
 #### MoE环游记 [返回目录](#目录)

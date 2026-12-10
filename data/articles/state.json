@@ -9464,5 +9464,12 @@
     "title": "最优截断阈值的Scaling Law",
     "markdown_sha256": "f1be2b60b9537c76d1e15aa78c8739d54e375e4030c5e8483cf939c1f2f4ddf9",
     "converter_version": 1
+  },
+  "12045": {
+    "status": "verified",
+    "checked_at": "2026-12-10T17:00:42+00:00",
+    "title": "如何让GDN2更稳定一些？（三）",
+    "markdown_sha256": "a3711ed6d01f525bb18ea3219f2876920a0f7292563da7dbdf4c4c4815f09ea1",
+    "converter_version": 1
   }
 }

@@ -1,0 +1,45 @@
+{
+  "metadata": {
+    "id": "12045",
+    "title": "如何让GDN2更稳定一些？（三）",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12045",
+    "date": "2026-12-10",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "矩阵",
+      "线性",
+      "RNN",
+      "attention"
+    ],
+    "source_summary": "这篇文章我们从显式参数化角度探索新的GDN2稳定策略：由于上一篇文章我们已经求出了稳定区域的椭球方程，我们可以直接选择特殊的参数化，让对应的向量直接落到椭球内，从而以一种相当优雅的方式保证了GDN2的稳定性。"
+  },
+  "validation": {
+    "passed": true,
+    "checks": {
+      "text_math_image_order": true,
+      "latex_exact_sequence": true,
+      "headings_exact_sequence": true,
+      "links_exact_sequence": true,
+      "images_exact_sequence": true,
+      "code_exact_sequence": true
+    },
+    "formula_count": 154,
+    "display_formula_count": 25,
+    "image_count": 0,
+    "heading_count": 9,
+    "code_block_count": 0,
+    "source_text_sha256": "ef68ca47527f314fd7f219d6bff22ef7afe084d58cf49374a386b1efecc84f5d",
+    "output_text_sha256": "ef68ca47527f314fd7f219d6bff22ef7afe084d58cf49374a386b1efecc84f5d",
+    "latex_sha256": "178428e2b615ff556b1c2ff19ded852c99ece9ccccc86ccd07b7c744f4452b29",
+    "body_sha256": "fc06b470113c3f86d89a52fdc29bcde65efeed6e569c8dae9e23d559b0212b36",
+    "converter_version": 1,
+    "markdown_sha256": "a3711ed6d01f525bb18ea3219f2876920a0f7292563da7dbdf4c4c4815f09ea1"
+  },
+  "fetched_at": "2026-12-10T17:00:42+00:00",
+  "source_snapshot_sha256": "08150a704c11d1f7c7ea41d37f91b3364776270df928215c86a68c0aa7cccbbd",
+  "images": {},
+  "publication_policy": "config/mirror.json"
+}
