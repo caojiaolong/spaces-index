@@ -1,6 +1,6 @@
 ---
 name: spaces-index
-description: Zero-install Agent-native access to 苏剑林「科学空间」(Scientific Spaces) verified LaTeX Markdown originals + Understand Book (.ubk, ubk.v1) prebuilt knowledge graph (8,400+ concepts, 17,400+ concept edges, 14,600+ core claims, 19,800+ Pass-1 paragraph-by-paragraph discourse/argumentation steps, and 11,600+ formula symbol dictionaries). Works directly in Antigravity, Codex, Claude Code, and Cursor with zero binary/MCP install and zero upfront bulk download.
+description: Zero-install Agent-native access to 苏剑林「科学空间」(Scientific Spaces) verified LaTeX Markdown originals + Understand Book (.ubk, ubk.v1) prebuilt knowledge graph (6,900+ canonicalized concepts with bilingual aliases, 17,100+ normalized concept edges, 14,600+ core claims, 19,800+ Pass-1 paragraph-by-paragraph discourse/argumentation steps, and 11,600+ formula symbol dictionaries). Works directly in Antigravity, Codex, Claude Code, and Cursor with zero binary/MCP install and zero upfront bulk download.
 ---
 
 # Scientific Spaces Index & `.ubk` (`ubk.v1`) Agent-Native Skill
@@ -27,7 +27,7 @@ Do **not** fetch dozens of full Markdown articles blindly. Navigate from global 
 - Fetch `<BASE>/lens/index.json`:
   - `spine`: 15 thematic chapters/parts covering Tokenizers, Attention, RoPE (`Transformer升级之路`), Training Dynamics & Optimizers (`Muon`, `AdamW`, `Tiger`), PEFT/MoE, Linear Attention/SSM, Contrastive Embeddings, and Diffusion/Flow (`DDPM`).
   - `throughlines`: 8 cross-article theoretical threads linking prerequisite and follow-up posts.
-  - `concepts`: 6,500+ technical concepts & entities mapped directly to `postIds`.
+  - `concepts`: 6,600+ canonicalized technical concepts & entities (with bilingual/synonym `aliases`) mapped directly to `postIds`.
   - `articles`: 495 deep-indexed AI/LLM articles with counts of `claims`, `discourse`, `formulas`, and `stops`.
 - For non-LLM posts across all 1,350+ articles on Scientific Spaces, fetch `<BASE>/catalog.json`.
 
@@ -35,7 +35,7 @@ Do **not** fetch dozens of full Markdown articles blindly. Navigate from global 
 Fetch `<BASE>/lens/<id>.json` (~40–75 KB) to inspect all prebuilt `.ubk` layers for post `<id>` in one request:
 1. **`claims`** (Core Propositions): Every key claim/conclusion proved or argued in the article, anchored to `section` and `bodyBlock`.
 2. **`discourse`** (**Pass-1 Argumentation Chain**): Paragraph-by-paragraph `mode`, `localFunction`, `rhetoricalMove` (`problem_framing`, `derivation_step`, `argument_support`, etc.), `summary`, and directed logical `relations` (`supports`, `contrasts`, `elaborates`) between steps.
-3. **`concepts` & `conceptEdges`** (Typed Concept Graph): All technical concepts/entities in the article (`relatedPostIds` for cross-article jumps) plus typed semantic edges (`builds_on`, `contrasts`, `uses`, `instance_of`, `generalizes`).
+3. **`concepts` & `conceptEdges`** (Canonicalized Concept Graph): All technical concepts/entities in the article (`aliases` for bilingual synonyms, `relatedPostIds` for cross-article jumps) plus 16-type normalized semantic edges (`builds_on`, `defines`, `explains`, `contrasts`, `contradicts`, `supports`, `applies`, `exemplifies`, `refines`, `variant_of`, `part_of`, `analogous_to`).
 4. **`keyStops` & `relatedArticles`**: Critical derivation turning points and top 6 prerequisite/follow-up articles.
 5. **`formulas`**: Every formula's `section`, `bodyBlock`, `latex`, plain-Chinese `meaning`, and `parameters` (`symbol`, `meaning`, `label`, `domain`, `unit`).
 

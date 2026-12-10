@@ -68,6 +68,7 @@ def _create_minimal_lens_ubk(path: Path, *, app_id: int = UBK_APP_ID) -> None:
                 id TEXT PRIMARY KEY,
                 node_type TEXT,
                 name TEXT,
+                aliases_json TEXT DEFAULT '[]',
                 source_lid TEXT,
                 occurrences_json TEXT
             );
@@ -119,13 +120,13 @@ def _create_minimal_lens_ubk(path: Path, *, app_id: int = UBK_APP_ID) -> None:
             "INSERT INTO formula_parameters VALUES ('1.12.86.8.5', 1, '\\boldsymbol{M}_t', '动量', 't时刻动量矩阵', NULL, NULL)"
         )
         conn.execute(
-            "INSERT INTO concepts VALUES ('c-muon', 'concept', 'Muon优化器', '1.12.86.8.5', '[\"1.12.87.2.1\"]')"
+            "INSERT INTO concepts VALUES ('c-muon', 'concept', 'Muon优化器', '[\"Muon\", \"Muon optimizer\"]', '1.12.86.8.5', '[\"1.12.87.2.1\"]')"
         )
         conn.execute(
-            "INSERT INTO concepts VALUES ('c-adamw', 'concept', 'AdamW', '1.12.86.8.3', '[]')"
+            "INSERT INTO concepts VALUES ('c-adamw', 'concept', 'AdamW', '[]', '1.12.86.8.3', '[]')"
         )
         conn.execute(
-            "INSERT INTO concepts VALUES ('claim-1', 'claim', 'Muon通过msign使矩阵参数更新各向同性', '1.12.86.8.5', '[]')"
+            "INSERT INTO concepts VALUES ('claim-1', 'claim', 'Muon通过msign使矩阵参数更新各向同性', '[]', '1.12.86.8.5', '[]')"
         )
         conn.execute(
             "INSERT INTO concept_edges VALUES ('c-muon', 'c-adamw', 'contrasts', 'local', 1.0)"
@@ -229,7 +230,10 @@ def test_publish_ubk_lenses_hydrates_display_and_inline_formulas_from_article_tr
         lens_index = json.loads((out_dir / "lens" / "index.json").read_text(encoding="utf-8"))
         assert lens_index["articleCount"] == 2
         assert lens_index["agentEndpoints"]["skill"] == "./skills/spaces-index/SKILL.md"
-        assert any(c["term"] == "Muon优化器" for c in lens_index["concepts"])
+        muon_entry = next(c for c in lens_index["concepts"] if c["term"] == "Muon优化器")
+        assert muon_entry["aliases"] == ["Muon", "Muon optimizer"]
+        muon_article_concept = next(c for c in lens_10592["concepts"] if c["id"] == "c-muon")
+        assert muon_article_concept["aliases"] == ["Muon", "Muon optimizer"]
 
 
 def test_reader_js_uses_only_safe_dom_apis() -> None:

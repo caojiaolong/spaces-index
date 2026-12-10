@@ -119,7 +119,7 @@ jobs:
           mkdir -p .cache/ubk
           curl -fsSL -o .cache/ubk/spaces-llm-20261208-lens.ubk \
             https://github.com/adaelon/understand-book-hub/releases/download/books-v2026.12.10/spaces-llm-20261208-lens.ubk
-          echo "00a2c3853715464e38a750a54efb78b3dde05b4713cbd6edb3174361d1783d2a  .cache/ubk/spaces-llm-20261208-lens.ubk" | sha256sum -c - || rm -f .cache/ubk/spaces-llm-20261208-lens.ubk
+          echo "91d7e603fcca50dda0c8ed24a6527cf43587bd1812712e9a1375331a69748721  .cache/ubk/spaces-llm-20261208-lens.ubk" | sha256sum -c - || rm -f .cache/ubk/spaces-llm-20261208-lens.ubk
 
       - name: Build site
         if: steps.changes.outputs.should_deploy == 'true'

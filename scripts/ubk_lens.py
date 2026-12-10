@@ -729,11 +729,21 @@ def publish_ubk_lenses(
         pid_concept_records: dict[str, list[dict[str, Any]]] = defaultdict(list)
         pid_node_ids: dict[str, set[str]] = defaultdict(set)
 
-        for r in conn.execute("SELECT id, node_type, name, source_lid, occurrences_json FROM concepts"):
+        concept_cols = {c[1] for c in conn.execute("PRAGMA table_info(concepts)")}
+        has_aliases_col = "aliases_json" in concept_cols
+        concept_query = (
+            "SELECT id, node_type, name, aliases_json, source_lid, occurrences_json FROM concepts"
+            if has_aliases_col
+            else "SELECT id, node_type, name, '[]' AS aliases_json, source_lid, occurrences_json FROM concepts"
+        )
+
+        for r in conn.execute(concept_query):
             cname = (r["name"] or "").strip()
             ntype = r["node_type"] or "concept"
             if not cname:
                 continue
+            raw_aliases = json.loads(r["aliases_json"] or "[]")
+            aliases = [str(a).strip() for a in raw_aliases if str(a).strip() and str(a).strip() != cname]
             occs = json.loads(r["occurrences_json"] or "[]")
             if r["source_lid"]:
                 occs = [r["source_lid"], *occs]
@@ -764,17 +774,24 @@ def publish_ubk_lenses(
 
             if len(cname) > 40:
                 continue
-            concept_info[r["id"]] = {"id": r["id"], "type": ntype, "name": cname, "pids": pids}
+            concept_info[r["id"]] = {
+                "id": r["id"],
+                "type": ntype,
+                "name": cname,
+                "aliases": aliases,
+                "pids": pids,
+            }
             for p in pids:
                 other_pids = [op for op in pids if op != p]
-                pid_concept_records[p].append(
-                    {
-                        "id": r["id"],
-                        "type": ntype,
-                        "name": cname,
-                        "relatedPostIds": other_pids,
-                    }
-                )
+                rec: dict[str, Any] = {
+                    "id": r["id"],
+                    "type": ntype,
+                    "name": cname,
+                    "relatedPostIds": other_pids,
+                }
+                if aliases:
+                    rec["aliases"] = aliases
+                pid_concept_records[p].append(rec)
             if len(pids) <= 18:
                 for p in pids[:12]:
                     if cname not in pid_concepts[p] and len(pid_concepts[p]) < 18:
@@ -960,15 +977,23 @@ def publish_ubk_lenses(
                 continue
             key = c["name"].casefold()
             if key not in merged_concepts:
-                merged_concepts[key] = {
+                entry_obj: dict[str, Any] = {
                     "term": c["name"],
                     "type": c["type"],
                     "postIds": list(c["pids"]),
                 }
+                if c.get("aliases"):
+                    entry_obj["aliases"] = list(c["aliases"])
+                merged_concepts[key] = entry_obj
             else:
                 for p in c["pids"]:
                     if p not in merged_concepts[key]["postIds"]:
                         merged_concepts[key]["postIds"].append(p)
+                if c.get("aliases"):
+                    ex_al = merged_concepts[key].setdefault("aliases", [])
+                    for a in c["aliases"]:
+                        if a not in ex_al:
+                            ex_al.append(a)
 
         top_terms = sorted(
             merged_concepts.values(),
