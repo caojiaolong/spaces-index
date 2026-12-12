@@ -1,0 +1,29 @@
+<div class="PostContent" id="PostContent">
+<p>这篇文章分享一下这几天捣鼓出来的一个小工具——<a href="https://github.com/bojone/any-gram" target="_blank">any-gram</a>。顾名思义，这是用来训练任意阶统计语言模型的工具：只需训练一次，就能随时当作$1$-gram、$6$-gram乃至 $\infty$-gram模型来使用</p><h2 id="项目背景">项目背景</h2><p>大家都知道笔者，这段时间在更新BytePiece，目前已经开发到了<a href="https://github.com/bojone/bytepiece/releases/tag/v0.9.3" target="_blank">0.9.3</a>版。作为一个Tokenizer库，不管从压缩率还是BPB（Bits Per Byte）看，BytePiece都已经相当有竞争力。</p><p>然而，压缩率高或者BPB低，都不代表它跟LLM结合后的端到端效果好。这是因为BytePiece所优化的BPB，是它作为一个uni-gram模型的BPB，而LLM，本质上是一个高阶语言模型，它优化的是带上下文的条件概率对应的BPB，两者的优化目标并不一致。</p><p>这时候笔者想到，经典的统计语言模型同样携带了一些高阶信息，或许它可以作为Tokenizer端到端效果的快捷探针，甚至用来据此进一步改进Tokenizer。然而，笔者发现统计语言模型并没有现成的趁手工具，所以只好让Kimi自己写了一个，这便是any-gram。</p><p>大家可能觉得：都2026年了，统计语言模型都已经相当成熟甚至过时了，何必自己再造轮子？然而，经过笔者的调研，发现实际情况还真不是大家想象中的那样。</p><h2 id="主流现状">主流现状</h2><p>一方面，统计语言模型在特定的场景下依然有用武之地，并且这些年还有人推陈出新，推出了诸如<a href="https://papers.cool/arxiv/2401.17377" target="_blank">infini-gram</a>的新玩意。另一方面，统计语言模型理论上确实很成熟，但那只是有限阶的$n$-gram模型，并且有一定的时代局限性。</p><p>在$n$-gram模型流行的年代，硬件条件有限，再加上当时的词表很大，所以一般$n$不会很大，即便经典的<a href="https://github.com/kpu/kenlm" target="_blank">KenLM</a>，默认支持的最大阶也不过$n=6$，更大的$n$需要自己重新编译。因此，统计语言模型中最关键的平滑算法，其实是有点偏向于小$n$的。</p><p>但现在我们的普遍认知是，高阶信息还是很关键的，所以还是会想将$n$推到更大。但上述缺陷意味着，即便我们硬训一个$100$-gram的模型，可能最终效果还不如$10$-gram。</p><p>至于<a href="https://papers.cool/arxiv/2401.17377" target="_blank">infini-gram</a>，名字看上去是$n\to\infty$的$n$-gram模型，但实际上并不是，它更多像是一个检索库，少了语言模型最关键的一环——平滑，也就是说，对于语料中没出现过的组合，它会直接给出零概率，这对于语言模型尤其是算BPB指标来说是不可行的。</p><h2 id="设计理念">设计理念</h2><p>所以，笔者决定要自己写一个真正意义上的$\infty$-gram模型。在设计之初，笔者就定下了两个“极致”理念。</p><p>首先，是数学上的极致。统计语言模型的算法核心是平滑，当前的标准算法是Modified Kneser-Ney（MKN），但它直接推到$n\to\infty$并不理想。为此，我们提出了改进版的Shrinkage-MKN（sMKN），它通过全局共享先验对各阶折扣做经验贝叶斯收缩，使所有$n$可以共用同一个平滑算法，且效果呈现随着$n$增大而变好的趋势。</p><p>其次，是性能上的极致。通过设计精妙的数据结构，将训练耗时、峰值内存和存盘体积都推到了极致，当前训练1G的语料（100k词表），大概只需要10秒不到，内存峰值大概7G，存盘体积大概3G，这些数字大概随着语料大小线性增加。就训练速度而言，大概是KenLM的100倍，是infini-gram的30倍。</p><p>any-gram单次训练，就可以同时作为任意阶的语言模型使用，是真正的any-order。当然，目前any-gram只是一个面向数十到数百G语料的实验工具（主要取决于内存），还不是面向TB级数据的生产工具。KenLM、infini-gram则已经考虑了边训边存等生产需求，所以它们在中小语料上的训练效率反而偏低。</p><p>当然，如果将来有需要，any-gram也是可以往这个方向走的，但目前还是以实验效率为主。关于算法和实现的更多细节，可以参考<a href="https://github.com/bojone/any-gram/blob/main/docs/algorithm.md" target="_blank">Algorithm</a>和<a href="https://github.com/bojone/any-gram/blob/main/docs/implementation.md" target="_blank">Implementation</a>。</p><h2 id="实验数据">实验数据</h2><p>下面给出同一份900MB语料上的实测对比，Tokenizer为BytePiece训练出来的100k词表的uni-gram模型。</p><p>首先是训练开销与推理吞吐：<br/>
+$$\begin{array}{l|ccccc}<br/>
+\hline<br/>
+\text{引擎与阶数} &amp; \begin{gathered}\text{训练+保存} \\ \text{(s)}\downarrow\end{gathered} &amp; \begin{gathered}\text{峰值内存} \\ \text{(GB)}\downarrow\end{gathered} &amp; \begin{gathered}\text{模型体积} \\<br/>
+\text{(MB)}\downarrow\end{gathered} &amp; \begin{gathered}\text{单线程打分} \\ \text{(MB/s)}\uparrow\end{gathered} &amp; \begin{gathered}\text{32线程打分} \\ \text{(MB/s)}\uparrow\end{gathered} \\<br/>
+\hline<br/>
+\text{KenLM-6 (probing)} &amp; 596.2 &amp; 11.69 &amp; 11689 &amp; 14.9 &amp; 41.1 \\<br/>
+\text{KenLM-6 (trie-q8)} &amp; 846.4 &amp; 8.60 &amp; 2362 &amp; 7.0 &amp; 60.5 \\<br/>
+\text{infini-gram (SA 索引)} &amp; 212.9 &amp; 6.68 &amp; 2003 &amp; - &amp; - \\<br/>
+\hline<br/>
+\text{any-gram } (n=6) &amp; \mathbf{7.2} &amp; 6.69 &amp; 2815 &amp; \mathbf{18.1} &amp; \mathbf{303.5} \\<br/>
+\text{any-gram } (n=\infty) &amp; \mathbf{7.2} &amp; 6.69 &amp; 2815 &amp; 16.9 &amp; 272.9 \\<br/>
+\hline<br/>
+\end{array}$$</p><p>接下来是测试集的BPB对比：<br/>
+$$\begin{array}{l|ccccccccc}<br/>
+\hline<br/>
+&amp; \text{BPB-1} &amp; \text{BPB-2} &amp; \text{BPB-3} &amp; \text{BPB-4} &amp; \text{BPB-5} &amp; \text{BPB-6} &amp; \text{BPB-8} &amp; \text{BPB-12} &amp; \text{BPB-}\infty \\<br/>
+\hline<br/>
+\text{any-gram} &amp; 2.6608 &amp; 2.0211 &amp; 1.8051 &amp; 1.7405 &amp; 1.7268 &amp; 1.7238 &amp; 1.7212 &amp; 1.7181 &amp; \mathbf{1.7110} \\<br/>
+\text{KenLM} &amp; - &amp; - &amp; 1.8044 &amp; - &amp; - &amp; 1.7237 &amp; - &amp; - &amp; - \\<br/>
+\hline<br/>
+\end{array}$$</p><p>any-gram有多阶BPB的数字，是因为它一次训练就可以测任意阶BPB；而KenLM每换一阶就需要重新训练，这里笔者只训练了3、6两阶。从BPB-3和BPB-6来看，两者的结果是基本能对上的，说明sMKN能保持低阶语言模型的性能。从BPB-2到BPB-∞的下降趋势来看，sMKN确实有效地整合了高阶信号。</p><p>更多的对比和评测数字，可以参考<a href="https://github.com/bojone/any-gram/blob/main/docs/benchmarks.md" target="_blank">Benchmarks</a>和<a href="https://github.com/bojone/any-gram/blob/main/docs/distinction.md" target="_blank">Distinction</a>。</p><h2 id="文章小结">文章小结</h2><p>本文简单介绍了笔者新折腾出来的any-gram，一个高性能的任意阶（直至无穷）统计语言模型库。它使用了推广的sMKN平滑算法，让模型效果随阶数增大而稳步提升；同时凭借紧凑高效的数据结构，实现了快速训练，且一次训练即可按任意阶评测。</p>
+
+
+
+
+
+</div>

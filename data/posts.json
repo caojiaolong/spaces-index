@@ -1,5 +1,20 @@
 [
   {
+    "id": "12048",
+    "title": "Any-Gram：迈向任意阶的统计语言模型",
+    "url": "https://spaces.ac.cn/archives/12048",
+    "date": "2026-12-12",
+    "source_category": "信息时代",
+    "source_tags": [
+      "统计",
+      "概率",
+      "软件",
+      "语言模型"
+    ],
+    "source_summary": "本文简单介绍了笔者新折腾出来的any-gram，一个高性能的任意阶（直至无穷）统计语言模型库。它使用了推广的sMKN平滑算法，让模型效果随阶数增大而稳步提升；同时凭借紧凑高效的数据结构，实现了快速训练，且一次训练即可按任意阶评测。",
+    "metadata_checked_at": "2026-12-12T13:48:14+00:00"
+  },
+  {
     "id": "12045",
     "title": "如何让GDN2更稳定一些？（三）",
     "url": "https://spaces.ac.cn/archives/12045",

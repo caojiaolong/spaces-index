@@ -1,0 +1,45 @@
+{
+  "metadata": {
+    "id": "12048",
+    "title": "Any-Gram：迈向任意阶的统计语言模型",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12048",
+    "date": "2026-12-12",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "统计",
+      "概率",
+      "软件",
+      "语言模型"
+    ],
+    "source_summary": "本文简单介绍了笔者新折腾出来的any-gram，一个高性能的任意阶（直至无穷）统计语言模型库。它使用了推广的sMKN平滑算法，让模型效果随阶数增大而稳步提升；同时凭借紧凑高效的数据结构，实现了快速训练，且一次训练即可按任意阶评测。"
+  },
+  "validation": {
+    "passed": true,
+    "checks": {
+      "text_math_image_order": true,
+      "latex_exact_sequence": true,
+      "headings_exact_sequence": true,
+      "links_exact_sequence": true,
+      "images_exact_sequence": true,
+      "code_exact_sequence": true
+    },
+    "formula_count": 20,
+    "display_formula_count": 2,
+    "image_count": 0,
+    "heading_count": 5,
+    "code_block_count": 0,
+    "source_text_sha256": "7f1a11699e0f91d88cfb715e9da40ac42524564f6f3c4e19315f0ec603cd6d5a",
+    "output_text_sha256": "7f1a11699e0f91d88cfb715e9da40ac42524564f6f3c4e19315f0ec603cd6d5a",
+    "latex_sha256": "9db90586aab29a0ab9454c97d11650b2898d4c49617614d74dc9e6ab1f648e10",
+    "body_sha256": "58896676e72a53731e7bdef334b2f091b82bc3577768476a9b71fad73d7b93c2",
+    "converter_version": 1,
+    "markdown_sha256": "6af5a30b1da7808ed50e6d60ed4297bc9d7d952fa952d5dfa2eec0e3927b59bf"
+  },
+  "fetched_at": "2026-12-12T13:48:14+00:00",
+  "source_snapshot_sha256": "ce1efd52f4d169e222cd822168b7afccfbb9b75bbfea2c4c4b636a548ba51133",
+  "images": {},
+  "publication_policy": "config/mirror.json"
+}
