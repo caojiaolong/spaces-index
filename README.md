@@ -170,7 +170,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 - 2026-12-07 - [最优截断阈值的Scaling Law](https://spaces.ac.cn/archives/12042)
 - 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
 - 2026-12-02 - [如何让GDN2更稳定一些？（二）](https://spaces.ac.cn/archives/12029) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-eb517464c459/)
-- 2026-11-28 - [Bytepiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
+- 2026-11-28 - [BytePiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
 - 2026-11-23 - [Muon背后的优化理论：1. 全量、随机与动量](https://spaces.ac.cn/archives/12014)
 - 2026-11-17 - [最佳学习率调度的变分估计](https://spaces.ac.cn/archives/12010)
 - 2026-11-09 - [让炼丹更科学一些（十一）：无调度学习率新思路](https://spaces.ac.cn/archives/12003) - [查看系列](https://caojiaolong.github.io/spaces-index/series/series-22f3c6204559/)
@@ -1633,7 +1633,7 @@ Markdown 正文只做必要的格式转换，不摘要、润色、翻译或重�
 #### 非系列文章 [返回目录](#目录)
 
 - 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
-- 2026-11-28 - [Bytepiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
+- 2026-11-28 - [BytePiece 0.8.0：更高效的Unigram Tokenizer](https://spaces.ac.cn/archives/12024)
 - 2026-07-16 - [基于排序不等式的相似度指标](https://spaces.ac.cn/archives/11818)
 - 2024-01-09 - [局部余弦相似度大，全局余弦相似度一定也大吗？](https://spaces.ac.cn/archives/9931)
 - 2023-10-16 - [随机分词再探：从Viterbi Sampling到完美采样算法](https://spaces.ac.cn/archives/9811)
