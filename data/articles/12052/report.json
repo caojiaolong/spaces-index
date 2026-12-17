@@ -1,0 +1,45 @@
+{
+  "metadata": {
+    "id": "12052",
+    "title": "BytePiece 1.0.0：通往高阶分词之路",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12052",
+    "date": "2026-12-17",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "分词",
+      "无监督",
+      "语言模型",
+      "bytepiece"
+    ],
+    "source_summary": "本文介绍了BytePiece 1.0.0，它在0.9.4版的Grow-and-Prune架构的基础上，借助Any-Gram的留一测试与删词微扰，将Tokenizer的训练目标从一阶BPB推广到了任意阶BPB，并支持词表与压缩率双重约束。"
+  },
+  "validation": {
+    "passed": true,
+    "checks": {
+      "text_math_image_order": true,
+      "latex_exact_sequence": true,
+      "headings_exact_sequence": true,
+      "links_exact_sequence": true,
+      "images_exact_sequence": true,
+      "code_exact_sequence": true
+    },
+    "formula_count": 55,
+    "display_formula_count": 3,
+    "image_count": 0,
+    "heading_count": 7,
+    "code_block_count": 0,
+    "source_text_sha256": "734962e7a6013ab1f41cf3ca14d49bc8315ea9f3f93824a0fdbddd9bea1c71a0",
+    "output_text_sha256": "734962e7a6013ab1f41cf3ca14d49bc8315ea9f3f93824a0fdbddd9bea1c71a0",
+    "latex_sha256": "faf0b2149d7300dd55d6d38a57c3464c1a13f5ee5687ee5ab51537324b8ef246",
+    "body_sha256": "4f51f257c16032397efdff995c15c77964c680e188ad7ac0624f5ed3f54bdf1e",
+    "converter_version": 1,
+    "markdown_sha256": "d7026a26b203717e0f74d606698c77884eba0fb127e480034600fb9f58b6b366"
+  },
+  "fetched_at": "2026-12-17T08:39:58+00:00",
+  "source_snapshot_sha256": "be6205089a9372ee429a238e09fdf416918bd0d03296e15cf231283ae4da575b",
+  "images": {},
+  "publication_policy": "config/mirror.json"
+}

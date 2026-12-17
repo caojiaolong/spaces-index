@@ -2,7 +2,7 @@
 
 [返回主题索引](README.md) · [文档导航](../README.md)
 
-共 95 篇。
+共 96 篇。
 
 <a id="series-nlp-73a0edf1cd"></a>
 #### 中文分词系列
@@ -106,6 +106,10 @@
 <a id="series-nlp-standalone"></a>
 #### 非系列文章
 
+- 2026-12-17 - [BytePiece 1.0.0：通往高阶分词之路](https://spaces.ac.cn/archives/12052)
+  - 原站分类：信息时代
+  - 原站标签：分词、无监督、语言模型、bytepiece
+  - 小结摘录：本文介绍了BytePiece 1.0.0，它在0.9.4版的Grow-and-Prune架构的基础上，借助Any-Gram的留一测试与删词微扰，将Tokenizer的训练目标从一阶BPB推广到了任意阶BPB，并支持词表与压缩率双重约束。
 - 2026-12-04 - [从子串到词：无监督分词的边界校准](https://spaces.ac.cn/archives/12036)
   - 原站分类：信息时代
   - 原站标签：分词、无监督、语言模型、新词发现

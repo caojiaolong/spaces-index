@@ -2,7 +2,7 @@
 
 [返回主题索引](README.md) · [文档导航](../README.md)
 
-共 162 篇。
+共 163 篇。
 
 <a id="series-transformer-4b6012174b"></a>
 #### 如何让GDN2更稳定一些？
@@ -310,6 +310,10 @@
 <a id="series-transformer-standalone"></a>
 #### 非系列文章
 
+- 2026-12-17 - [BytePiece 1.0.0：通往高阶分词之路](https://spaces.ac.cn/archives/12052)
+  - 原站分类：信息时代
+  - 原站标签：分词、无监督、语言模型、bytepiece
+  - 小结摘录：本文介绍了BytePiece 1.0.0，它在0.9.4版的Grow-and-Prune架构的基础上，借助Any-Gram的留一测试与删词微扰，将Tokenizer的训练目标从一阶BPB推广到了任意阶BPB，并支持词表与压缩率双重约束。
 - 2026-12-12 - [Any-Gram：迈向任意阶的统计语言模型](https://spaces.ac.cn/archives/12048)
   - 原站分类：信息时代
   - 原站标签：统计、概率、软件、语言模型

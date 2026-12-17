@@ -9478,5 +9478,12 @@
     "title": "Any-Gram：迈向任意阶的统计语言模型",
     "markdown_sha256": "6af5a30b1da7808ed50e6d60ed4297bc9d7d952fa952d5dfa2eec0e3927b59bf",
     "converter_version": 1
+  },
+  "12052": {
+    "status": "verified",
+    "checked_at": "2026-12-17T08:39:58+00:00",
+    "title": "BytePiece 1.0.0：通往高阶分词之路",
+    "markdown_sha256": "d7026a26b203717e0f74d606698c77884eba0fb127e480034600fb9f58b6b366",
+    "converter_version": 1
   }
 }

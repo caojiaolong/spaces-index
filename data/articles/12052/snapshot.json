@@ -1,0 +1,25 @@
+{
+  "metadata": {
+    "id": "12052",
+    "title": "BytePiece 1.0.0：通往高阶分词之路",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12052",
+    "date": "2026-12-17",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "分词",
+      "无监督",
+      "语言模型",
+      "bytepiece"
+    ],
+    "source_summary": "本文介绍了BytePiece 1.0.0，它在0.9.4版的Grow-and-Prune架构的基础上，借助Any-Gram的留一测试与删词微扰，将Tokenizer的训练目标从一阶BPB推广到了任意阶BPB，并支持词表与压缩率双重约束。"
+  },
+  "fetched_at": "2026-12-17T08:39:58+00:00",
+  "source_snapshot_sha256": "be6205089a9372ee429a238e09fdf416918bd0d03296e15cf231283ae4da575b",
+  "validators": {
+    "etag": null,
+    "last_modified": null
+  }
+}

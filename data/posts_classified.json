@@ -1,5 +1,27 @@
 [
   {
+    "id": "12052",
+    "title": "BytePiece 1.0.0：通往高阶分词之路",
+    "url": "https://spaces.ac.cn/archives/12052",
+    "date": "2026-12-17",
+    "source_category": "信息时代",
+    "source_tags": [
+      "分词",
+      "无监督",
+      "语言模型",
+      "bytepiece"
+    ],
+    "source_summary": "本文介绍了BytePiece 1.0.0，它在0.9.4版的Grow-and-Prune架构的基础上，借助Any-Gram的留一测试与删词微扰，将Tokenizer的训练目标从一阶BPB推广到了任意阶BPB，并支持词表与压缩率双重约束。",
+    "metadata_checked_at": "2026-12-17T08:39:58+00:00",
+    "topics": [
+      "大模型与Transformer",
+      "NLP与信息抽取"
+    ],
+    "series": null,
+    "series_index": null,
+    "level": "advanced"
+  },
+  {
     "id": "12048",
     "title": "Any-Gram：迈向任意阶的统计语言模型",
     "url": "https://spaces.ac.cn/archives/12048",
