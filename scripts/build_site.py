@@ -362,6 +362,7 @@ def build_site(
     *,
     web_dir: Path = WEB_DIR,
     local_articles: Path | None = None,
+    ubk_path: Path | str | None = None,
 ) -> dict[str, Any]:
     input_path = Path(input_path)
     output_dir = Path(output_dir)
@@ -444,6 +445,22 @@ def build_site(
         catalog["localPreview"] = True
         (output_dir / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
     catalog["bodySearchIndex"] = write_body_search_index(output_dir, catalog["mirrors"])
+    try:
+        from .ubk_lens import publish_ubk_lenses
+    except ImportError:
+        from ubk_lens import publish_ubk_lenses
+    ubk_lenses = publish_ubk_lenses(
+        output_dir,
+        catalog["posts"],
+        catalog["mirrors"],
+        root=resolved_root,
+        ubk_path=ubk_path,
+    )
+    if ubk_lenses:
+        catalog["ubkLenses"] = ubk_lenses
+    skills_src = resolved_root / "skills"
+    if skills_src.is_dir():
+        shutil.copytree(skills_src, output_dir / "skills", dirs_exist_ok=True)
     write_route_pages(output_dir, catalog)
     with catalog_path.open("w", encoding="utf-8", newline="\n") as handle:
         json.dump(catalog, handle, ensure_ascii=False, indent=2)
@@ -506,6 +523,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--preview", "--local-preview", dest="local_preview", action="store_true", help="Build all verified articles into build/preview; no publishing")
+    parser.add_argument("--ubk", type=Path, default=None, help="Optional single-file .ubk semantic lens package")
     return parser.parse_args(argv)
 
 
@@ -513,7 +531,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.local_preview and args.output == DEFAULT_OUTPUT:
         args.output = ROOT / "build" / "preview"
-    catalog = build_site(args.input, args.output, local_articles=ROOT / "data" / "articles" if args.local_preview else None)
+    catalog = build_site(
+        args.input,
+        args.output,
+        local_articles=ROOT / "data" / "articles" if args.local_preview else None,
+        ubk_path=args.ubk,
+    )
     stats = catalog["stats"]
     print(
         f"Built {args.output} with {stats['postCount']} posts, "

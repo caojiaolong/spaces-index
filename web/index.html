@@ -109,7 +109,7 @@
         <div class="article-byline post-meta"><span>苏剑林</span><span class="byline-separator">/</span><time id="reader-date"></time><span id="reader-length"></span><span id="reader-views" class="view-count" hidden></span></div>
         <a class="reader-series" id="reader-series" hidden></a>
         <div class="reader-actions" id="reader-actions" hidden>
-          <div class="reader-tabs" aria-label="阅读视图"><button id="show-reading" type="button" aria-pressed="true">阅读</button><button id="show-source" type="button" aria-pressed="false">Markdown 源码</button></div>
+          <div class="reader-tabs" aria-label="阅读视图"><button id="show-reading" type="button" aria-pressed="true">阅读</button><button id="show-source" type="button" aria-pressed="false">Markdown 源码</button><button id="show-lens" type="button" aria-pressed="false" hidden>结构化导读 &amp; Agent (.ubk)</button></div>
           <div class="reader-file-actions" role="group" aria-label="文章操作">
             <div class="reader-gpt-actions">
               <a id="ask-gpt" class="reader-download" target="_blank" rel="noopener noreferrer" title="请 ChatGPT 获取 Markdown 全文；失败时尝试 GitHub 原始文件，也可复制全文或上传文件">全文问 GPT <span aria-hidden="true">↗</span></a>
@@ -120,6 +120,8 @@
                   <div id="ai-provider" class="ai-provider-list" role="radiogroup" aria-labelledby="ai-provider-label"></div>
                   <div class="ai-menu-footer">
                     <button id="copy-gpt-full" class="ai-copy-full" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h2"/></svg>复制全文提问<span aria-hidden="true">→</span></button>
+                    <button id="copy-gpt-lens" class="ai-copy-full" type="button" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8M6.8 9h4.4M9 6.8v4.4"/></svg>复制全文 + .ubk 全量导读提问<span aria-hidden="true">→</span></button>
+                    <button id="copy-agent-skill" class="ai-copy-full" type="button" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 7-3 3 3 3m8-6 3 3-3 3M11.5 5l-3 10"/></svg>本地 Agent 零安装直连 (.ubk)<span aria-hidden="true">→</span></button>
                     <p id="ai-provider-hint" aria-live="polite"></p>
                   </div>
                 </div>
@@ -152,6 +154,7 @@
       <p id="reader-status" role="status" aria-live="polite">正在载入经过校验的正文…</p>
       <article id="article" class="reader-content" tabindex="-1"></article>
       <textarea id="markdown-source" class="markdown-source" aria-label="包含署名和许可的完整 Markdown" readonly hidden spellcheck="false"></textarea>
+      <section id="ubk-lens" class="ubk-lens" aria-label="公式符号与跨篇导读（系统辅助解读）" tabindex="-1" hidden></section>
       <nav id="series-pagination" class="series-pagination" aria-label="系列上下篇"></nav>
       <footer class="reader-footer">
         <p>文章原载于科学空间 · 作者：苏剑林</p>
