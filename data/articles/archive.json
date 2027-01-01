@@ -1,5 +1,11 @@
 [
   {
+    "id": "12054",
+    "title": "谈谈Any-Gram的重构和拓展",
+    "url": "https://spaces.ac.cn/archives/12054",
+    "date": "2026-12-31"
+  },
+  {
     "id": "12052",
     "title": "BytePiece 1.0.0：通往高阶分词之路",
     "url": "https://spaces.ac.cn/archives/12052",

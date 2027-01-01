@@ -1,0 +1,25 @@
+{
+  "metadata": {
+    "id": "12054",
+    "title": "谈谈Any-Gram的重构和拓展",
+    "author": "苏剑林",
+    "source_url": "https://spaces.ac.cn/archives/12054",
+    "date": "2026-12-31",
+    "license": "CC BY-NC-ND 2.5 CN",
+    "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.5/cn/",
+    "source_category": "信息时代",
+    "source_tags": [
+      "统计",
+      "概率",
+      "语言模型",
+      "attention"
+    ],
+    "source_summary": "总的来说，笔者感觉Any-Gram的重构还算成功，整条链路如下： 1、从微扰的需求出发，我们希望参数具有驻点性质； 2、然后直接优化LOO-BPB，简化了参数学习的心智负担，也提升了效果； 3、补充Cache机制，让统计语言模型更像Attention，大幅提升效果； 4、接着从驻点方程出发，设计出自带逐参数学习率的不动点迭代； 5、从效率的需求出发，希望只迭代一步； 6、最后通过对这一步迭代进行反向传播，学习出适合单步求解的初始化。 最后，新的一年将至，祝大家新年快乐！新的一年里蒸蒸日上，万事顺利！"
+  },
+  "fetched_at": "2027-01-01T09:57:45+00:00",
+  "source_snapshot_sha256": "c6544ab7d341a2a38f4f599cceae3bfa81baccc591e57234e7474f6c7082a559",
+  "validators": {
+    "etag": null,
+    "last_modified": null
+  }
+}
