@@ -193,7 +193,180 @@
   const status = $("#reader-status");
   const articleNode = $("#article");
   const sourceNode = $("#markdown-source");
+  const lensNode = $("#ubk-lens");
+  const lensTab = $("#show-lens");
+  const copyGptLens = $("#copy-gpt-lens");
+  const copyAgentSkill = $("#copy-agent-skill");
   const equationReturn = $("#equation-return");
+  const lensMeta = catalog.ubkLenses?.[id] || null;
+  let lensDataPromise = null;
+  let lensRendered = false;
+  const STOP_TYPE_LABELS = {
+    formula: "核心推导",
+    turning_point: "直觉转折",
+    concept: "概念锚点",
+    definition: "关键定义",
+    theorem: "定理结论",
+    example: "典型算例",
+    algorithm: "算法步骤",
+  };
+  const RELATION_LABELS = {
+    throughline: "跨篇主线",
+    prerequisite: "前置基础",
+    builds_on: "承接演进",
+    extends: "延伸拓展",
+    uses: "方法复用",
+    contrasts_with: "对比参照",
+    contrasts: "对比参照",
+    supports: "论证支撑",
+    elaborates: "展开阐释",
+    instance_of: "概念归属",
+    defines: "给出定义",
+    generalizes: "推广泛化",
+    shared_concept: "共同概念",
+  };
+  const DISCOURSE_MOVE_LABELS = {
+    problem_framing: "问题引入",
+    chapter_setup: "背景铺垫",
+    argument_support: "论据支撑",
+    derivation_step: "公式推导",
+    claim_statement: "核心论断",
+    method_proposal: "方法提出",
+    comparison_analysis: "对比分析",
+    limitation_discussion: "边界与局限",
+    conclusion_summary: "归纳小结",
+    definition_introduction: "概念定义",
+    intuition_building: "直觉解释",
+  };
+  const DISCOURSE_FUNC_LABELS = {
+    explanation: "原理阐释",
+    contrast: "对比转折",
+    proof: "严格证明",
+    derivation: "代数推导",
+    evidence_report: "实验/图表",
+    definition: "定义设定",
+    summary: "阶段小结",
+    description: "背景说明",
+    elaboration: "细节展开",
+  };
+  function publicLensBaseUrl() {
+    try {
+      const resolved = new URL(siteAsset("./"), location.href);
+      if (resolved.protocol === "https:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(resolved.hostname)) {
+        return resolved.href.replace(/\/$/, "");
+      }
+    } catch { /* Fall back to canonical public mirror on localhost/file:. */ }
+    return "https://caojiaolong.github.io/spaces-index";
+  }
+  function formatAgentConnectGuide(articleTitle) {
+    const base = publicLensBaseUrl();
+    const skillUrl = `${base}/skills/spaces-index/SKILL.md`;
+    return [
+      `# 本地 Coding Agent 零安装直连科学空间（基于 Understand Book .ubk 预构建语义底座）`,
+      ``,
+      `无需打开网页、无需安装 MCP 二进制、无需下载几百兆仓库。本地 Antigravity / Codex / Claude Code / Cursor 可直接通过静态 HTTPS 接口按需读取全站校验原文 + 495 篇大模型专题 .ubk 预构建知识图谱（概念与关系边、核心论断 Claims、Pass-1 逐段论证脉络、公式符号字典）：`,
+      ``,
+      `## 方式一：一行命令装入本地 Agent Skill（永久生效，零依赖）`,
+      `- Antigravity / Gemini CLI:`,
+      `  mkdir -p ~/.gemini/skills/spaces-index && curl -fsSL ${skillUrl} -o ~/.gemini/skills/spaces-index/SKILL.md`,
+      `- Codex CLI:`,
+      `  mkdir -p ~/.codex/skills/spaces-index && curl -fsSL ${skillUrl} -o ~/.codex/skills/spaces-index/SKILL.md`,
+      `- Claude Code:`,
+      `  mkdir -p ~/.claude/skills/spaces-index && curl -fsSL ${skillUrl} -o ~/.claude/skills/spaces-index/SKILL.md`,
+      `- Windows PowerShell (Antigravity / Codex / Claude 通用):`,
+      `  New-Item -ItemType Directory -Force "$HOME/.agents/skills/spaces-index" | Out-Null; Invoke-WebRequest "${skillUrl}" -OutFile "$HOME/.agents/skills/spaces-index/SKILL.md"`,
+      ``,
+      `## 方式二：直接粘贴给本地 Agent 立即查询本篇（《${articleTitle}》#${id}）`,
+      `请直接用联网/HTTP 工具按需读取以下同源静态接口（严格区分苏剑林老师 CC BY-NC-ND 2.5 CN 原文与 .ubk 系统辅助解读）：`,
+      `1. 本篇 .ubk 全量预构建语义包（含核心论断 claims、Pass-1 逐段论证链 discourse、概念图谱 conceptEdges、关键停靠点 keyStops、公式符号字典 formulas）：`,
+      `   ${base}/lens/${id}.json`,
+      `2. 本篇经过公式一致性校验的完整 LaTeX Markdown 原文：`,
+      `   ${base}/mirror/${id}/article.md`,
+      `3. 跨篇 495 篇专题主线与 6,500+ 概念路由总索引：`,
+      `   ${base}/lens/index.json`,
+      ``,
+      `（如需完全断网离线 SQLite FTS5 秒级检索或交互式数学可视化阅读器，可前往 https://github.com/adaelon/understand-book-hub 下载单文件 .ubk 书包）`,
+    ].join("\n");
+  }
+  function makeEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function cleanLensTex(raw) {
+    return String(raw || "")
+      .replace(/\\label\s*\{[^{}]*\}/g, "")
+      .replace(/\\tag\*?\s*\{[^{}]*\}/g, "")
+      .trim();
+  }
+  function wrapDisplayTex(raw) {
+    const tex = cleanLensTex(raw);
+    if (!tex) return "";
+    if (/^(?:\$\$|\\\[|\\\(|\$)/.test(tex)) return tex;
+    if (/^\\begin\{aligned\*?\}/.test(tex)) return `$$${tex}$$`;
+    if (/^\\begin\{(?:equation|align|gather)\*?\}/.test(tex)) {
+      return tex
+        .replace(/^\\begin\{(equation|align|gather)\}/, "\\begin{$1*}")
+        .replace(/\\end\{(equation|align|gather)\}\s*$/, "\\end{$1*}");
+    }
+    return `$$${tex}$$`;
+  }
+  function wrapSymbolTex(raw) {
+    const sym = cleanLensTex(raw);
+    if (!sym) return "";
+    if (/^(?:\$|\\\()/.test(sym)) return sym;
+    if (/[\u4e00-\u9fff]/.test(sym) && !/[\\^_{}=]/.test(sym)) return sym;
+    return `$${sym}$`;
+  }
+  function fetchLensData() {
+    if (!lensMeta) return Promise.resolve(null);
+    if (!lensDataPromise) {
+      lensDataPromise = fetch(siteAsset(`./lens/${id}.json`), { cache: "no-store", signal })
+        .then(res => (res.ok ? res.json() : null))
+        .catch(() => null);
+    }
+    return lensDataPromise;
+  }
+  function formatLensAppendix(data) {
+    if (!data) return "";
+    const lines = [
+      "",
+      "",
+      "---",
+      "",
+      "## 附：Understand Book (.ubk) 预构建结构化导读参考（系统辅助解读，非原作者正文）",
+    ];
+    if (data.partHeading) lines.push(`- 所属专题脉络：${data.partHeading}`);
+    if (data.topConcepts?.length) lines.push(`- 核心概念：${data.topConcepts.slice(0, 14).join("、")}`);
+    if (data.claims?.length) {
+      lines.push("", "### 核心论断 (Claims)");
+      for (const cl of data.claims.slice(0, 12)) {
+        lines.push(`- [${cl.section || "正文"}] ${cl.text}`);
+      }
+    }
+    if (data.discourse?.length) {
+      lines.push("", "### Pass-1 逐段论证推进脉络");
+      for (const d of data.discourse.slice(0, 16)) {
+        const move = DISCOURSE_MOVE_LABELS[d.rhetoricalMove] || DISCOURSE_FUNC_LABELS[d.localFunction] || d.mode || "论证步骤";
+        lines.push(`- [${d.section || "正文"} · ${move}] ${d.summary}`);
+      }
+    }
+    if (data.keyStops?.length) {
+      lines.push("", "### 关键推导停靠点");
+      for (const stop of data.keyStops.slice(0, 8)) {
+        lines.push(`- [${stop.section || "正文"}] ${stop.title}：${stop.reason}`);
+      }
+    }
+    if (data.formulas?.length) {
+      lines.push("", "### 核心公式符号速查");
+      for (const f of data.formulas.slice(0, 24)) {
+        const params = (f.parameters || []).map(p => `${p.symbol}: ${p.meaning}`).join("；");
+        lines.push(`- [${f.section || "正文"}] ${f.meaning}${params ? `（符号：${params}）` : ""}`);
+      }
+    }
+    return lines.join("\n");
+  }
   let hideGptSelection = () => {};
   let disposeGpt = () => {};
   const equationPreview = document.createElement("aside");
@@ -462,17 +635,35 @@
   const inlineTools = matchMedia("(max-width: 1150px)");
   $("#toc-panel").open = !inlineTools.matches;
   inlineTools.addEventListener("change", event => { $("#toc-panel").open = !event.matches; }, { signal });
-  function showSource(show) {
+  let activePane = "reading";
+  function setEquationReturnLabel(text) {
+    const arrow = makeEl("span", "", "↩");
+    arrow.setAttribute("aria-hidden", "true");
+    equationReturn.replaceChildren(arrow, ` ${text}`);
+  }
+  function showPane(mode) {
+    activePane = mode;
     hideEquationPreview();
     hideGptSelection();
-    articleNode.hidden = show;
-    sourceNode.hidden = !show;
-    (show ? sourceNode : articleNode).classList.add("reader-switched");
-    $("#show-reading").setAttribute("aria-pressed", String(!show));
-    $("#show-source").setAttribute("aria-pressed", String(show));
-    equationReturn.hidden = show || !equationOrigins.length;
-    if (show) sourceNode.focus();
-    else requestAnimationFrame(refreshReadingLayout);
+    articleNode.hidden = mode !== "reading";
+    sourceNode.hidden = mode !== "source";
+    lensNode.hidden = mode !== "lens";
+    const targetPane = mode === "source" ? sourceNode : mode === "lens" ? lensNode : articleNode;
+    targetPane.classList.add("reader-switched");
+    $("#show-reading").setAttribute("aria-pressed", String(mode === "reading"));
+    $("#show-source").setAttribute("aria-pressed", String(mode === "source"));
+    lensTab.setAttribute("aria-pressed", String(mode === "lens"));
+    equationReturn.hidden = mode !== "reading" || !equationOrigins.length;
+    if (mode === "source") sourceNode.focus();
+    else if (mode === "lens") {
+      void ensureLensRendered();
+      lensNode.focus({ preventScroll: true });
+    } else {
+      requestAnimationFrame(refreshReadingLayout);
+    }
+  }
+  function showSource(show) {
+    showPane(show ? "source" : "reading");
   }
   let highlightedEquation;
   let highlightTimer;
@@ -483,6 +674,30 @@
     highlightedEquation = destination;
     destination.classList.add("is-equation-target");
     highlightTimer = setTimeout(() => destination.classList.remove("is-equation-target"), 3000);
+  }
+  function jumpToBodyBlock(blockIndex, origin) {
+    hideEquationPreview();
+    const target = articleNode.querySelector(`[data-body-block="${blockIndex}"]`);
+    if (!target) {
+      showPane("reading");
+      return;
+    }
+    const crossPane = activePane !== "reading";
+    if (origin) {
+      equationOrigins.push({
+        link: origin,
+        offset: origin.getBoundingClientRect().top,
+        left: scrollX,
+        pane: activePane,
+      });
+      setEquationReturnLabel("返回导读处");
+    }
+    showPane("reading");
+    highlightEquation(target);
+    target.scrollIntoView({ block: "start", behavior: crossPane ? "instant" : scrollBehavior() });
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    requestAnimationFrame(refreshReadingLayout);
   }
   function jumpToEquation(targetId, origin) {
     hideEquationPreview();
@@ -495,7 +710,8 @@
     if (origin) {
       // Keep the reference's viewport offset so returning also survives font
       // changes and late image layout shifts. No extra SPA history entries.
-      equationOrigins.push({ link: origin, offset: origin.getBoundingClientRect().top, left: scrollX });
+      equationOrigins.push({ link: origin, offset: origin.getBoundingClientRect().top, left: scrollX, pane: "reading" });
+      setEquationReturnLabel("返回引用处");
     }
     showSource(false);
     const formula = target.closest("mjx-container");
@@ -507,14 +723,503 @@
   }
   equationReturn.addEventListener("click", () => {
     const origin = equationOrigins.pop();
-    showSource(false);
+    const targetPane = origin?.pane || "reading";
+    const crossPane = activePane !== targetPane;
+    showPane(targetPane);
     if (!origin?.link.isConnected) return;
-    const top = scrollY + origin.link.getBoundingClientRect().top - origin.offset;
-    origin.link.focus({ preventScroll: true });
-    scrollTo({ top, left: origin.left, behavior: scrollBehavior() });
-    highlightEquation(origin.link.closest("mjx-container") || origin.link);
-    requestAnimationFrame(refreshReadingLayout);
+    requestAnimationFrame(() => {
+      if (!current() || !origin.link.isConnected) return;
+      const top = scrollY + origin.link.getBoundingClientRect().top - origin.offset;
+      origin.link.focus({ preventScroll: true });
+      scrollTo({ top, left: origin.left, behavior: crossPane ? "instant" : scrollBehavior() });
+      highlightEquation(origin.link.closest("mjx-container") || origin.link);
+      requestAnimationFrame(refreshReadingLayout);
+    });
   }, { signal });
+  async function ensureLensRendered() {
+    if (lensRendered || !lensMeta) return;
+    lensRendered = true;
+    const loading = makeEl("p", "ubk-lens-empty", "正在载入预构建公式符号与跨篇导读…");
+    lensNode.replaceChildren(loading);
+    const data = await fetchLensData();
+    if (!current()) return;
+    if (!data) {
+      lensRendered = false;
+      lensNode.replaceChildren(makeEl("p", "ubk-lens-empty", "导读数据暂不可用，请直接阅读经过校验的原文。"));
+      return;
+    }
+    const rootFrag = document.createDocumentFragment();
+
+    // 1. Attribution & Zero-Install Local Coding Agent Connect Card
+    const banner = makeEl("aside", "ubk-lens-banner");
+    const bannerHead = makeEl("div", "ubk-lens-banner-head");
+    const badgeText = data.partHeading
+      ? `UBK.V1 预构建语义底座 · ${data.partHeading}`
+      : "UBK.V1 预构建语义底座 · 系统辅助解读";
+    bannerHead.append(makeEl("span", "ubk-lens-badge", badgeText));
+    const links = makeEl("div", "ubk-lens-links");
+    const skillLink = makeEl("a", "", "零安装 SKILL.md ↗");
+    skillLink.href = siteAsset("./skills/spaces-index/SKILL.md");
+    skillLink.target = "_blank";
+    skillLink.rel = "noopener noreferrer";
+    const hubLink = makeEl("a", "", "下载单文件 .ubk 书包 ↗");
+    hubLink.href = data.attribution?.hubUrl || "https://github.com/adaelon/understand-book-hub";
+    hubLink.target = "_blank";
+    hubLink.rel = "noopener noreferrer";
+    const appLink = makeEl("a", "", "Understand Book 阅读器 ↗");
+    appLink.href = data.attribution?.readerUrl || "https://github.com/adaelon/understand-book";
+    appLink.target = "_blank";
+    appLink.rel = "noopener noreferrer";
+    links.append(skillLink, hubLink, appLink);
+    bannerHead.append(links);
+
+    const agentBar = makeEl("div", "ubk-agent-bar");
+    const agentDesc = makeEl(
+      "span",
+      "",
+      "本地 Agent 原生直连：无需打开网页、无需安装 MCP 或下载整库，Antigravity / Codex / Claude Code / Cursor 可零安装按需拉取全站原文 + 概念图谱 + 核心论断 + Pass-1 论证链 + 公式符号字典。"
+    );
+    const agentBtn = makeEl("button", "ubk-agent-copy", "复制本地 Agent 零安装接入指令");
+    agentBtn.type = "button";
+    agentBtn.addEventListener("click", async () => {
+      const guide = formatAgentConnectGuide(data.title || "");
+      try {
+        await SpacesMirror.copy(guide);
+        agentBtn.textContent = "已复制 Agent 零安装指令 ✓";
+        setTimeout(() => {
+          if (current()) agentBtn.textContent = "复制本地 Agent 零安装接入指令";
+        }, 2400);
+      } catch {
+        $("#copy-agent-skill")?.click();
+      }
+    }, { signal });
+    agentBar.append(agentDesc, agentBtn);
+
+    banner.append(
+      bannerHead,
+      makeEl(
+        "div",
+        "",
+        data.attribution?.notice ||
+          "本面板数据由 Understand Book (.ubk, ubk.v1) 自动预构建生成，属于系统辅助解读，非苏剑林老师撰写，亦不改动任何正文或 Markdown 原文。"
+      ),
+      agentBar
+    );
+    rootFrag.append(banner);
+
+    // Sub-navigation tabs across all 4 .ubk prebuilt layers
+    const subNav = makeEl("div", "ubk-subnav");
+    subNav.setAttribute("role", "tablist");
+    subNav.setAttribute("aria-label", "UBK 预构建知识层");
+    const overviewPane = makeEl("div", "ubk-subpane ubk-lens");
+    const claimsPane = makeEl("div", "ubk-subpane ubk-lens");
+    const discoursePane = makeEl("div", "ubk-subpane ubk-lens");
+    const formulasPane = makeEl("div", "ubk-subpane ubk-lens");
+    claimsPane.hidden = true;
+    discoursePane.hidden = true;
+    formulasPane.hidden = true;
+
+    const subDefs = [
+      { id: "overview", label: `概念图谱 & 跨篇导读 (${data.concepts?.length || data.topConcepts?.length || 0})`, pane: overviewPane },
+      { id: "claims", label: `核心论断 Claims (${data.claims?.length || 0})`, pane: claimsPane },
+      { id: "discourse", label: `Pass-1 论证脉络 (${data.discourse?.length || 0})`, pane: discoursePane },
+      { id: "formulas", label: `公式符号字典 (${data.formulas?.length || 0})`, pane: formulasPane },
+    ];
+    const subBtns = [];
+    const typesetPanes = new Set();
+    const mathTargets = [];
+    function typesetSubPane(targetId) {
+      if (typesetPanes.has(targetId)) return;
+      const def = subDefs.find(item => item.id === targetId);
+      if (!def) return;
+      typesetPanes.add(targetId);
+      mathQueue = mathQueue.catch(() => {}).then(async () => {
+        if (!current() || !def.pane.isConnected) return;
+        await ensureMathJax();
+        if (!current()) return;
+        await MathJax.typesetPromise([def.pane]);
+        for (const item of MathJax.startup.document.getMathItemsWithin([def.pane])) {
+          const formula = item.typesetRoot;
+          if (!formula || item.display === null) continue;
+          if (formula.querySelector("mjx-merror, [data-mml-node='merror']")) {
+            formula.replaceWith(item.start.delim + item.math + item.end.delim);
+          }
+        }
+        for (const dup of def.pane.querySelectorAll("[id^='mjx-eqn:']")) {
+          dup.removeAttribute("id");
+        }
+      });
+    }
+    function selectSubPane(targetId) {
+      for (const def of subDefs) {
+        const active = def.id === targetId;
+        def.pane.hidden = !active;
+      }
+      for (const btn of subBtns) {
+        btn.setAttribute("aria-selected", String(btn.dataset.subpane === targetId));
+      }
+      typesetSubPane(targetId);
+    }
+    for (const def of subDefs) {
+      const btn = makeEl("button", "ubk-subtab", def.label);
+      btn.type = "button";
+      btn.dataset.subpane = def.id;
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(def.id === "overview"));
+      btn.addEventListener("click", () => selectSubPane(def.id), { signal });
+      subBtns.push(btn);
+      subNav.append(btn);
+    }
+    rootFrag.append(subNav, overviewPane, claimsPane, discoursePane, formulasPane);
+
+    // --- PANE 1: Overview, Cross-Article Routes, Concept Graph Edges & Key Stops ---
+    if (data.topConcepts?.length || data.relatedArticles?.length) {
+      const relSec = makeEl("section", "ubk-lens-section");
+      const relHead = makeEl("div", "ubk-lens-section-head");
+      relHead.append(
+        makeEl("h2", "", "跨篇脉络与核心概念"),
+        makeEl("span", "ubk-lens-meta", `${data.relatedArticles?.length || 0} 篇关联 · 点击概念可全站检索`)
+      );
+      relSec.append(relHead);
+      if (data.topConcepts?.length) {
+        const chips = makeEl("div", "ubk-lens-concepts");
+        for (const concept of data.topConcepts) {
+          const chip = makeEl("a", "ubk-lens-chip", concept);
+          chip.href = hrefFor("/explore", new URLSearchParams({ q: concept }));
+          chip.title = `在探索页搜索“${concept}”`;
+          chips.append(chip);
+        }
+        relSec.append(chips);
+      }
+      if (data.relatedArticles?.length) {
+        const relGrid = makeEl("div", "ubk-lens-related-grid");
+        for (const rel of data.relatedArticles) {
+          const card = makeEl("a", "ubk-lens-rel-card");
+          card.href = mirrorFor(rel.id) ? href(rel.id, from) : `https://spaces.ac.cn/archives/${rel.id}`;
+          if (!mirrorFor(rel.id)) {
+            card.target = "_blank";
+            card.rel = "noopener noreferrer";
+          }
+          const kicker = makeEl("div", "ubk-lens-kicker");
+          kicker.append(
+            makeEl("span", "ubk-lens-tag", RELATION_LABELS[rel.relation] || "跨篇关联"),
+            makeEl("span", "", `#${rel.id}`)
+          );
+          card.append(kicker, makeEl("strong", "", rel.title));
+          if (rel.via?.length) {
+            card.append(makeEl("span", "ubk-lens-rel-via", `关联线索：${rel.via.join(" · ")}`));
+          }
+          relGrid.append(card);
+        }
+        relSec.append(relGrid);
+      }
+      overviewPane.append(relSec);
+    }
+
+    if (data.keyStops?.length) {
+      const stopSec = makeEl("section", "ubk-lens-section");
+      const stopHead = makeEl("div", "ubk-lens-section-head");
+      stopHead.append(
+        makeEl("h2", "", "关键推导停靠点"),
+        makeEl("span", "ubk-lens-meta", `${data.keyStops.length} 个核心节点`)
+      );
+      stopSec.append(stopHead);
+      const stopGrid = makeEl("div", "ubk-lens-grid");
+      for (const stop of data.keyStops) {
+        const card = makeEl("article", "ubk-lens-card");
+        const top = makeEl("div", "ubk-lens-card-top");
+        const kicker = makeEl("div", "ubk-lens-kicker");
+        kicker.append(
+          makeEl("span", "ubk-lens-tag", STOP_TYPE_LABELS[stop.stopType] || "关键节点"),
+          makeEl("span", "", stop.section || "正文")
+        );
+        top.append(kicker);
+        if (Number.isInteger(stop.bodyBlock)) {
+          const jump = makeEl("button", "ubk-lens-jump", "定位正文 ↩");
+          jump.type = "button";
+          jump.addEventListener("click", () => jumpToBodyBlock(stop.bodyBlock, jump), { signal });
+          top.append(jump);
+        }
+        card.append(top, makeEl("h3", "", stop.title), makeEl("p", "ubk-lens-reason", stop.reason));
+        stopGrid.append(card);
+      }
+      stopSec.append(stopGrid);
+      overviewPane.append(stopSec);
+    }
+
+    if (data.conceptEdges?.length) {
+      const edgeSec = makeEl("section", "ubk-lens-section");
+      const edgeHead = makeEl("div", "ubk-lens-section-head");
+      edgeHead.append(
+        makeEl("h2", "", "概念与论断关系图谱"),
+        makeEl("span", "ubk-lens-meta", `精选 ${Math.min(24, data.conceptEdges.length)} / ${data.conceptEdges.length} 条语义边（完整图谱可供本地 Agent 拉取）`)
+      );
+      edgeSec.append(edgeHead);
+      const edgeList = makeEl("div", "ubk-edge-list");
+      for (const edge of data.conceptEdges.slice(0, 24)) {
+        const item = makeEl("div", "ubk-edge-item");
+        const sName = edge.sourceName.length > 26 ? edge.sourceName.slice(0, 26) + "…" : edge.sourceName;
+        const tName = edge.targetName.length > 26 ? edge.targetName.slice(0, 26) + "…" : edge.targetName;
+        item.append(
+          makeEl("span", "ubk-edge-node", sName),
+          makeEl("span", "ubk-edge-rel", `→ ${RELATION_LABELS[edge.relation] || edge.relation} →`),
+          makeEl("span", "ubk-edge-node", tName)
+        );
+        edgeList.append(item);
+      }
+      edgeSec.append(edgeList);
+      overviewPane.append(edgeSec);
+    }
+
+    // --- PANE 2: Core Claims ---
+    if (data.claims?.length) {
+      const claimSec = makeEl("section", "ubk-lens-section");
+      const claimHead = makeEl("div", "ubk-lens-section-head");
+      const cTitleGrp = makeEl("div", "ubk-lens-kicker");
+      cTitleGrp.append(makeEl("h2", "", "本篇核心论断 (Claims)"));
+      const cMeta = makeEl("span", "ubk-lens-meta", `共 ${data.claims.length} 条论断`);
+      cTitleGrp.append(cMeta);
+      const cFilter = makeEl("input", "ubk-lens-filter");
+      cFilter.type = "search";
+      cFilter.placeholder = "筛选核心论断或章节…";
+      cFilter.setAttribute("aria-label", "筛选核心论断");
+      claimHead.append(cTitleGrp, cFilter);
+      claimSec.append(claimHead);
+      const cGrid = makeEl("div", "ubk-lens-grid");
+      const cEmpty = makeEl("p", "ubk-lens-empty", "没有匹配的论断。");
+      cEmpty.hidden = true;
+      const cEntries = [];
+      data.claims.forEach((cl, idx) => {
+        const card = makeEl("article", "ubk-lens-card");
+        const top = makeEl("div", "ubk-lens-card-top");
+        const kicker = makeEl("div", "ubk-lens-kicker");
+        kicker.append(makeEl("span", "ubk-lens-tag", `论断 ${idx + 1}`), makeEl("span", "", cl.section || "正文"));
+        top.append(kicker);
+        if (Number.isInteger(cl.bodyBlock)) {
+          const jump = makeEl("button", "ubk-lens-jump", "定位正文 ↩");
+          jump.type = "button";
+          jump.addEventListener("click", () => jumpToBodyBlock(cl.bodyBlock, jump), { signal });
+          top.append(jump);
+        }
+        card.append(top, makeEl("p", "ubk-lens-meaning", cl.text));
+        cEntries.push({ card, searchCorpus: normalizeText(`${cl.section} ${cl.text}`) });
+        cGrid.append(card);
+      });
+      cFilter.addEventListener("input", () => {
+        const q = normalizeText(cFilter.value);
+        let vis = 0;
+        for (const item of cEntries) {
+          const ok = !q || item.searchCorpus.includes(q);
+          item.card.hidden = !ok;
+          if (ok) vis++;
+        }
+        cEmpty.hidden = vis > 0;
+        cMeta.textContent = q ? `匹配 ${vis} / ${cEntries.length} 条论断` : `共 ${cEntries.length} 条论断`;
+      }, { signal });
+      claimSec.append(cGrid, cEmpty);
+      claimsPane.append(claimSec);
+    } else {
+      claimsPane.append(makeEl("p", "ubk-lens-empty", "本篇暂无单独提取的核心论断记录。"));
+    }
+
+    // --- PANE 3: Pass-1 Paragraph-by-Paragraph Discourse & Argumentation Spine ---
+    if (data.discourse?.length) {
+      const discSec = makeEl("section", "ubk-lens-section");
+      const discHead = makeEl("div", "ubk-lens-section-head");
+      const dTitleGrp = makeEl("div", "ubk-lens-kicker");
+      dTitleGrp.append(makeEl("h2", "", "Pass-1 逐段论证推进脉络"));
+      const dMeta = makeEl("span", "ubk-lens-meta", `共 ${data.discourse.length} 步论证节点`);
+      dTitleGrp.append(dMeta);
+      const dFilter = makeEl("input", "ubk-lens-filter");
+      dFilter.type = "search";
+      dFilter.placeholder = "筛选论证步骤、逻辑动作或章节…";
+      dFilter.setAttribute("aria-label", "筛选 Pass-1 论证脉络");
+      discHead.append(dTitleGrp, dFilter);
+      discSec.append(discHead);
+      const dGrid = makeEl("div", "ubk-lens-grid");
+      const dEmpty = makeEl("p", "ubk-lens-empty", "没有匹配的论证步骤。");
+      dEmpty.hidden = true;
+      const dEntries = [];
+      const lidStepIndex = new Map(data.discourse.map((d, i) => [d.lid, i + 1]));
+      data.discourse.forEach((d, idx) => {
+        const card = makeEl("article", "ubk-lens-card");
+        const top = makeEl("div", "ubk-lens-card-top");
+        const kicker = makeEl("div", "ubk-lens-kicker");
+        const moveLabel = DISCOURSE_MOVE_LABELS[d.rhetoricalMove] || DISCOURSE_FUNC_LABELS[d.localFunction] || "论证推进";
+        const funcLabel = DISCOURSE_FUNC_LABELS[d.localFunction] || "";
+        kicker.append(
+          makeEl("span", "ubk-lens-tag", `#${idx + 1} ${moveLabel}`),
+          makeEl("span", "", d.section || "正文")
+        );
+        if (funcLabel && funcLabel !== moveLabel) {
+          kicker.append(makeEl("span", "", `· ${funcLabel}`));
+        }
+        top.append(kicker);
+        if (Number.isInteger(d.bodyBlock)) {
+          const jump = makeEl("button", "ubk-lens-jump", "定位正文 ↩");
+          jump.type = "button";
+          jump.addEventListener("click", () => jumpToBodyBlock(d.bodyBlock, jump), { signal });
+          top.append(jump);
+        }
+        card.append(top, makeEl("p", "ubk-lens-meaning", d.summary));
+        if (d.relations?.length) {
+          const relLine = makeEl("div", "ubk-discourse-rel");
+          for (const rel of d.relations) {
+            const targetStep = lidStepIndex.get(rel.targetLid);
+            const relName = RELATION_LABELS[rel.type] || rel.type;
+            relLine.append(
+              makeEl("span", "", `↳ ${relName}：${targetStep ? `第 ${targetStep} 步` : rel.targetLid}`)
+            );
+          }
+          card.append(relLine);
+        }
+        dEntries.push({
+          card,
+          searchCorpus: normalizeText(`${d.section} ${moveLabel} ${funcLabel} ${d.summary}`),
+        });
+        dGrid.append(card);
+      });
+      dFilter.addEventListener("input", () => {
+        const q = normalizeText(dFilter.value);
+        let vis = 0;
+        for (const item of dEntries) {
+          const ok = !q || item.searchCorpus.includes(q);
+          item.card.hidden = !ok;
+          if (ok) vis++;
+        }
+        dEmpty.hidden = vis > 0;
+        dMeta.textContent = q ? `匹配 ${vis} / ${dEntries.length} 步论证节点` : `共 ${dEntries.length} 步论证节点`;
+      }, { signal });
+      discSec.append(dGrid, dEmpty);
+      discoursePane.append(discSec);
+    } else {
+      discoursePane.append(makeEl("p", "ubk-lens-empty", "本篇暂无 Pass-1 逐段论证记录。"));
+    }
+
+    // --- PANE 4: Searchable Formula Symbol Dictionary ---
+    if (data.formulas?.length) {
+      const formSec = makeEl("section", "ubk-lens-section");
+      const formHead = makeEl("div", "ubk-lens-section-head");
+      const titleGroup = makeEl("div", "ubk-lens-kicker");
+      titleGroup.append(makeEl("h2", "", "公式符号字典"));
+      const countMeta = makeEl("span", "ubk-lens-meta", `共 ${data.formulas.length} 处公式`);
+      titleGroup.append(countMeta);
+      const filterInput = makeEl("input", "ubk-lens-filter");
+      filterInput.type = "search";
+      filterInput.placeholder = "筛选符号、物理含义或章节…";
+      filterInput.setAttribute("aria-label", "筛选本篇公式符号");
+      formHead.append(titleGroup, filterInput);
+      formSec.append(formHead);
+
+      const formGrid = makeEl("div", "ubk-lens-grid");
+      const emptyFilter = makeEl("p", "ubk-lens-empty", "没有匹配的公式或符号，请尝试其他关键词。");
+      emptyFilter.hidden = true;
+      const entries = [];
+
+      data.formulas.forEach((formula, idx) => {
+        const card = makeEl("article", "ubk-lens-card");
+        const top = makeEl("div", "ubk-lens-card-top");
+        const kicker = makeEl("div", "ubk-lens-kicker");
+        kicker.append(
+          makeEl("span", "ubk-lens-tag", `式 ${idx + 1}`),
+          makeEl("span", "", formula.section || "正文")
+        );
+        top.append(kicker);
+        if (Number.isInteger(formula.bodyBlock)) {
+          const jump = makeEl("button", "ubk-lens-jump", "定位正文 ↩");
+          jump.type = "button";
+          jump.addEventListener("click", () => jumpToBodyBlock(formula.bodyBlock, jump), { signal });
+          top.append(jump);
+        }
+        card.append(top);
+
+        const dispTex = wrapDisplayTex(formula.latex);
+        if (dispTex) {
+          const fBox = makeEl("div", "ubk-lens-formula-box", dispTex);
+          card.append(fBox);
+          mathTargets.push(fBox);
+        }
+        if (formula.meaning) {
+          card.append(makeEl("p", "ubk-lens-meaning", formula.meaning));
+        }
+        if (formula.parameters?.length) {
+          const tableWrap = makeEl("div", "ubk-lens-table-wrap");
+          const table = makeEl("table", "ubk-lens-params");
+          const thead = document.createElement("thead");
+          const hRow = document.createElement("tr");
+          hRow.append(makeEl("th", "", "符号"), makeEl("th", "", "本处含义与定义域"));
+          thead.append(hRow);
+          const tbody = document.createElement("tbody");
+          for (const param of formula.parameters) {
+            const row = document.createElement("tr");
+            const symCell = makeEl("td", "ubk-lens-symbol", wrapSymbolTex(param.symbol));
+            mathTargets.push(symCell);
+            const descCell = document.createElement("td");
+            descCell.append(document.createTextNode(param.meaning || ""));
+            const extras = [
+              param.label,
+              param.domain ? `域: ${wrapSymbolTex(param.domain)}` : "",
+              param.unit ? `单位: ${param.unit}` : "",
+            ].filter(Boolean);
+            if (extras.length) {
+              const domEl = makeEl("div", "ubk-lens-domain", extras.join(" · "));
+              if (param.domain) mathTargets.push(domEl);
+              descCell.append(domEl);
+            }
+            row.append(symCell, descCell);
+            tbody.append(row);
+          }
+          table.append(thead, tbody);
+          tableWrap.append(table);
+          card.append(tableWrap);
+        }
+        const searchCorpus = normalizeText(
+          [
+            formula.section,
+            formula.latex,
+            formula.meaning,
+            ...(formula.parameters || []).flatMap(p => [p.symbol, p.label, p.meaning, p.domain]),
+          ]
+            .filter(Boolean)
+            .join(" ")
+        );
+        entries.push({ card, searchCorpus });
+        formGrid.append(card);
+      });
+
+      filterInput.addEventListener("input", () => {
+        const q = normalizeText(filterInput.value);
+        let visible = 0;
+        for (const item of entries) {
+          const matched = !q || item.searchCorpus.includes(q);
+          item.card.hidden = !matched;
+          if (matched) visible++;
+        }
+        emptyFilter.hidden = visible > 0;
+        countMeta.textContent = q ? `匹配 ${visible} / ${entries.length} 处公式` : `共 ${entries.length} 处公式`;
+      }, { signal });
+
+      formSec.append(formGrid, emptyFilter);
+      formulasPane.append(formSec);
+    } else {
+      formulasPane.append(makeEl("p", "ubk-lens-empty", "本篇暂无单独拆解的公式符号记录。"));
+    }
+
+    const foot = makeEl("footer", "ubk-lens-foot");
+    foot.append(
+      document.createTextNode("预构建知识底座由 Understand Book (ubk.v1) 提供 · 原文版权归苏剑林老师（CC BY-NC-ND 2.5 CN）所有 · "),
+      (() => {
+        const a = makeEl("a", "", "获取单文件 SQLite 离线 .ubk 书包 ↗");
+        a.href = data.attribution?.hubUrl || "https://github.com/adaelon/understand-book-hub";
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        return a;
+      })()
+    );
+    rootFrag.append(foot);
+    lensNode.replaceChildren(rootFrag);
+    typesetSubPane("overview");
+  }
   function installMathInteractions() {
     const mathDocument = MathJax.startup.document;
     for (const item of mathDocument.getMathItemsWithin([articleNode])) {
@@ -752,6 +1457,39 @@
       showHandoff(prompt({ markdown }), `链接读取失败时，将完整原文粘贴到 ${provider.name}，或下载 Markdown 后上传。这里保留全部署名、来源与许可。`);
       void copyHandoff();
     }, { signal });
+    if (lensMeta && copyGptLens) {
+      copyGptLens.hidden = false;
+      copyGptLens.addEventListener("click", async () => {
+        const data = await fetchLensData();
+        if (!current()) return;
+        const appendix = formatLensAppendix(data);
+        showHandoff(
+          prompt({ markdown }) + appendix,
+          `已附上完整校验原文与 Understand Book (.ubk) 核心论断 / Pass-1 论证脉络 / 公式符号字典参考（原文与系统辅助解读已明确分隔），粘贴到 ${provider.name} 即可深挖推导。`
+        );
+        void copyHandoff();
+      }, { signal });
+    }
+    if (copyAgentSkill) {
+      copyAgentSkill.hidden = false;
+      copyAgentSkill.addEventListener("click", async () => {
+        showHandoff(
+          formatAgentConnectGuide(title),
+          "无需打开网页、无需安装 MCP 或下载仓库：复制下方一行命令装入本地 Antigravity / Codex / Claude Code，或直接把查询指令发给你的本地 Agent。"
+        );
+        $("#gpt-handoff-title").textContent = "本地 Coding Agent 零安装直连 (.ubk)";
+        try {
+          await SpacesMirror.copy(handoffText.value);
+          if (current() && handoff.open) {
+            $("#gpt-handoff-status").textContent = "已复制！在终端执行安装命令或直接粘贴给本地 Antigravity / Codex / Claude Code 即可。";
+          }
+        } catch {
+          handoffText.focus();
+          handoffText.select();
+        }
+      }, { signal });
+    }
+    handoff.addEventListener("close", () => refreshProvider(), { signal });
     $("#gpt-handoff-copy").addEventListener("click", copyHandoff, { signal });
     $("#gpt-handoff-download").addEventListener("click", () => $("#download-markdown").click(), { signal });
     $("#gpt-handoff-close").addEventListener("click", () => handoff.close(), { signal });
@@ -1132,8 +1870,13 @@
     installAi(title, markdown);
     $("#reader-actions").hidden = false;
     status.textContent = validationNote + "正在排版公式…";
-    $("#show-source").addEventListener("click", () => showSource(true));
-    $("#show-reading").addEventListener("click", () => showSource(false));
+    $("#show-source").addEventListener("click", () => showPane("source"), { signal });
+    $("#show-reading").addEventListener("click", () => showPane("reading"), { signal });
+    if (lensMeta) {
+      lensTab.hidden = false;
+      lensTab.textContent = "结构化导读 & Agent (.ubk)";
+      lensTab.addEventListener("click", () => showPane("lens"), { signal });
+    }
     $("#share-article").addEventListener("click", event =>
       SpacesMirror.shareArticle(id, $("#reader-copy-status"), { localPreview: catalog.localPreview }, event.currentTarget), { signal });
     $("#copy-markdown").addEventListener("click", async () => {
@@ -1221,7 +1964,7 @@
     clearTimeout(highlightTimer);
     mathResize.disconnect();
     controller.abort();
-    if (window.MathJax?.typesetClear) MathJax.typesetClear([articleNode]);
+    if (window.MathJax?.typesetClear) MathJax.typesetClear([articleNode, lensNode]);
   };
   }
   window.SpacesReader = { mount, href, returnRoute, readingPercent, typesetSummaries };
